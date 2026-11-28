@@ -22,12 +22,12 @@ OpenAI の Codex Micro は、ChatGPT のデスクトップアプリが状態を�
 
 ## 考え方（仮）
 
-```text
-  パッド ── 意味を持たないキー（F13〜F24 など）──▶ 常駐アプリ ── キー送信・前面化・コマンド入力 ──▶ Claude Desktop
-                                                    │  ▲                                          GitHub Copilot App
-                                                    │  └── 状態（考え中・許可待ち・完了など） ◀──  ブラウザ など
-                                                    ▼
-                                           通知・画面表示・パッドの LED など
+```mermaid
+flowchart LR
+  pad["パッド（KB16）"] -- "意味を持たないキー（F13〜F24 など）" --> app["常駐アプリ"]
+  app -- "キー送信・前面化・コマンド入力" --> targets["Claude Desktop<br>GitHub Copilot App<br>ブラウザ など"]
+  targets -. "状態（考え中・許可待ち・完了など）" .-> app
+  app -- "知らせる" --> notify["通知・画面の表示<br>パッドの光 など"]
 ```
 
 - パッドは意味を持たない信号を送るだけにして、意味づけは常駐アプリが前面のアプリごとに行う
