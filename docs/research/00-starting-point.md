@@ -58,8 +58,8 @@
 ### 3.2 載っていないもの、問題になりそうなもの
 
 - 入力欄へ移るキー、承認・拒否のキー、音声入力のキーは公式の一覧にありません（公式）。
-- 承認: 2026 年 10 月以降は「Allow once」が Ctrl+Enter、「Always allow」が Ctrl+Shift+Enter という報告があります（古い版では逆）。許可カードの主ボタンが「Always allow」になり、反射的に押すと常に許可されてしまうという報告もあります（[#102136](https://github.com/anthropics/claude-code/issues/102136)）。どちらも未確認です。
-- 音声入力: 初期値は Ctrl+D で、設定で変更と「Hold to record」ができるという非公式の情報があります（未確認）。
+- 承認: 2026 年 10 月以降は「Allow once」が Ctrl+Enter、「Always allow」が Ctrl+Shift+Enter という報告があります（古い版では逆）。許可カードの主ボタンが「Always allow」になり、反射的に押すと常に許可されてしまうという報告もあります（[#102136](https://github.com/anthropics/claude-code/issues/102136)）。どちらも未確認です。→ #3 で、並びによってキーの意味が変わる報告と、見ていない許可カードが答えられていた報告を見つけました。承認はキーではなく hooks の返事で返します（[03 の 2.3](03-claude-desktop.md#23-承認のキー報告)）。
+- 音声入力: 初期値は Ctrl+D で、設定で変更と「Hold to record」ができるという非公式の情報があります（未確認）。→ #3 で、「Desktop には音声入力のキーがなく、マイクのボタンしかない」という報告も見つけました。PC で設定を見て確かめます（[03 の 2.4](03-claude-desktop.md#24-音声入力報告)）。
 - `keybindings.json` は Desktop では読まれません（[#84101](https://github.com/anthropics/claude-code/issues/84101)）。キーの割り当てをアプリ側で変える手段は今のところ見つかっていません。
 - 入力欄にカーソルがあると PgUp / PgDn が効きません（[#104413](https://github.com/anthropics/claude-code/issues/104413)）。
 - 左サイドバーは Ctrl+B という報告があります（[#105136](https://github.com/anthropics/claude-code/issues/105136)、未確認）。右のセッションレールはボタンでしか開閉できません（公式）。
