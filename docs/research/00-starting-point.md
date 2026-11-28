@@ -72,7 +72,9 @@
 ### 3.4 設定ファイルと hooks
 
 - Desktop は CLI と同じ設定ファイルを読む、と公式にあります（`permissions.defaultMode` の説明の中）。`~/.claude/settings.json` の `env` はローカルのセッションに効きます（公式）。
-- Code タブのセッションで Claude Code の hooks が動くかどうかは、公式ページに明記がありません（未確認）。
+- hooks は、ターミナル、IDE の拡張、Desktop アプリ、クラウドのセッションで同じように動く、と hooks の公式リファレンスにあります（[公式 hooks](https://code.claude.com/docs/en/hooks)）。手元の PC ではまだ確かめていません。
+- hooks の種類は `command`、`http`、`mcp_tool`、`prompt`、`agent` です。HTTP の hooks は `url`・`headers`・`timeout` などを書き、イベントの JSON が POST で届きます。つながらないときは Claude Code がそのまま続ける（既定）とされていますが、細かい挙動はまだ読み切れていません（公式、一部未確認）。
+- どの hooks にも `session_id`、`transcript_path`、`cwd`、`permission_mode`、`hook_event_name` が届きます。ツールのイベントには推論の強さ（`effort`）も入るという記載がありますが、まだ確かめていません。入っていれば、今の段を知る手がかりになります（#12）。
 - 外からセッションを開いたりプロンプトを送ったりする URL スキームや CLI は見つかっていません（未確認）。
 
 ### 3.5 UI Automation
