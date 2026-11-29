@@ -3,7 +3,7 @@
 - Issue: [#10](https://github.com/fukuda-yuki/macropad-companion/issues/10)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている
-- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008（誤検知を避ける約束）、D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)（設定は常駐アプリが受け持つ操作だけにする）、[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（取り入れるもの）。#5、#6、#7 の調査（プルリクエスト #17、#19、#18）も使う。まだ main にないので、リンクにしていない
+- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008（誤検知を避ける約束）、D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)（設定は常駐アプリが受け持つ操作だけにする）、[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（取り入れるもの）。[#5 の調査](../research/05-agent-status.md)も使う。#6、#7 の調査（プルリクエスト #19、#18）も使う。まだ main にないので、リンクにしていない
 
 ## 結論
 
