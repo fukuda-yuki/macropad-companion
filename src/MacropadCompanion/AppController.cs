@@ -13,7 +13,7 @@ namespace MacropadCompanion;
 /// <summary>
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
-/// Built so far: bringToFront (#49). The other action types come in later issues.
+/// Built so far: bringToFront (#49), focusInput (#50). The other action types come in later issues.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -127,6 +127,18 @@ internal sealed class AppController : IDisposable
                     Profile target = used.Profiles.First(p => p.Id == b.ProfileId);
                     runner.Enqueue(r.Action.Type,
                         () => WindowActivator.BringToFront(target, b, text => Notify(text, false)),
+                        (outcome, ms) =>
+                        {
+                            Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                            if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
+                        });
+                    break;
+                case null when r.Action.Type == "focusInput":
+                    if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、入力欄がわかりません", "no-profile"); break; }
+                    Profile current = r.Profile;
+                    IntPtr window = WindowFinder.ForegroundRoot();
+                    runner.Enqueue(r.Action.Type,
+                        () => InputFocuser.Focus(window, current),
                         (outcome, ms) =>
                         {
                             Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);

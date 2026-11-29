@@ -20,6 +20,8 @@ public static class ConfigReader
     static readonly string[] BindingKeys = ["input", "on", "action"];
     static readonly string[] OptionKeys = ["doublePressMs", "holdMs", "hooksPort"];
     static readonly string[] LaunchKeys = ["path", "appId", "args"];
+    static readonly string[] FocusInputKeys = ["uia", "fallback"];
+    static readonly string[] UiaKeys = ["controlType", "className", "name", "namePrefix", "nameContains"];
     static readonly string[] BringToFrontKeys = ["type", "profile", "launch", "whenFront"];
 
     public static ConfigResult Read(string text)
@@ -161,9 +163,47 @@ public static class ConfigReader
             if (s is not null && ctx.Expect(s, JKind.Object, $"「{key}」")) sections[key] = s;
         }
         LaunchSpec? launch = sections.TryGetValue("launch", out JNode? l) ? ReadLaunch(ctx, l) : null;
+        FocusInputSpec? focus = sections.TryGetValue("focusInput", out JNode? f) ? ReadFocusInput(ctx, f) : null;
 
         List<Binding> bindings = ReadBindings(ctx, p["bindings"], inputs, allowNullAction: true);
-        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch };
+        foreach (Binding b in bindings.Where(b => b.Action?.Type == "focusInput"))
+            if (focus is null && !sections.ContainsKey("focusInput"))
+                ctx.Error(b.Line, $"「focusInput」の割り当てがありますが、プロファイル「{id}」に入力欄の探し方（「focusInput」）がありません。");
+        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch, FocusInput = focus };
+    }
+
+    static FocusInputSpec? ReadFocusInput(Context ctx, JNode f)
+    {
+        ctx.CheckKeys(f, FocusInputKeys, "「focusInput」");
+        JNode? u = f["uia"];
+        if (u is null) { ctx.Error(f.Line, "「focusInput」に「uia」（入力欄の探し方）がありません。例: \"uia\": { \"controlType\": \"Edit\" }"); return null; }
+        UiaQuery? query = ReadUia(ctx, u, "「focusInput」の「uia」");
+        FocusFallback fallback = FocusFallback.None;
+        JNode? fb = f["fallback"];
+        if (fb is not null)
+        {
+            if (fb.Kind == JKind.String && fb.Text == "typeToFocus") fallback = FocusFallback.TypeToFocus;
+            else { ctx.Error(fb.Line, "「fallback」に書けるのは \"typeToFocus\" だけです。"); return null; }
+        }
+        return query is null ? null : new FocusInputSpec(query, fallback);
+    }
+
+    /// <summary>Read a "uia" object: how to find a part of a window.</summary>
+    static UiaQuery? ReadUia(Context ctx, JNode u, string where)
+    {
+        if (!ctx.Expect(u, JKind.Object, where)) return null;
+        int before = ctx.ErrorCount;
+        ctx.CheckKeys(u, UiaKeys, where);
+        string? controlType = ctx.OptionalString(u, "controlType", $"{where}の「controlType」");
+        if (controlType is not null && !UiaQuery.ControlTypes.Contains(controlType))
+            ctx.Error(u["controlType"]!.Line, NameSuggester.WithHint($"「{controlType}」という部品の種類はありません。", controlType, UiaQuery.ControlTypes));
+        string? className = ctx.OptionalString(u, "className", $"{where}の「className」");
+        IReadOnlyList<string> name = ctx.StringOrList(u, "name", where);
+        IReadOnlyList<string> prefix = ctx.StringOrList(u, "namePrefix", where);
+        IReadOnlyList<string> contains = ctx.StringOrList(u, "nameContains", where);
+        if (ctx.ErrorCount == before && controlType is null && className is null && name.Count + prefix.Count + contains.Count == 0)
+            ctx.Error(u.Line, $"{where}に、探す条件が 1 つもありません。「controlType」「className」「name」などを書いてください。");
+        return ctx.ErrorCount > before ? null : new UiaQuery(controlType, className, name, prefix, contains);
     }
 
     static LaunchSpec? ReadLaunch(Context ctx, JNode l)
@@ -290,6 +330,7 @@ public static class ConfigReader
         readonly List<ConfigMessage> warnings = [];
 
         public bool HasErrors => errors.Count > 0;
+        public int ErrorCount => errors.Count;
 
         /// <summary>bringToFront actions, checked against the profiles after all profiles are read.</summary>
         public List<(BringToFrontAction Action, JNode Node)> BringToFronts { get; } = [];
@@ -325,6 +366,18 @@ public static class ConfigReader
             if (v is null) return null;
             if (v.Kind != JKind.String) { Error(v.Line, $"{what}は文字で書いてください。"); return null; }
             return v.Text;
+        }
+
+        /// <summary>A text, or a list of texts. Empty when the item is not written.</summary>
+        public IReadOnlyList<string> StringOrList(JNode obj, string key, string where)
+        {
+            JNode? v = obj[key];
+            if (v is null) return [];
+            if (v.Kind == JKind.String && !string.IsNullOrEmpty(v.Text)) return [v.Text];
+            if (v.Kind == JKind.Array && v.Items.Count > 0 && v.Items.All(i => i.Kind == JKind.String && !string.IsNullOrEmpty(i.Text)))
+                return [.. v.Items.Select(i => i.Text!)];
+            Error(v.Line, $"{where}の「{key}」は、文字か、文字の並びで書いてください。例: \"送信\" または [\"送信\", \"Send\"]");
+            return [];
         }
 
         public bool? OptionalBool(JNode obj, string key, string what)
