@@ -3,7 +3,7 @@
 - Issue: [#10](https://github.com/fukuda-yuki/macropad-companion/issues/10)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている
-- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008（誤検知を避ける約束）、D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)（設定は常駐アプリが受け持つ操作だけにする）、[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（取り入れるもの）。[#5 の調査](../research/05-agent-status.md)も使う。#6、#7 の調査（プルリクエスト #19、#18）も使う。まだ main にないので、リンクにしていない
+- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008（誤検知を避ける約束）、D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)（設定は常駐アプリが受け持つ操作だけにする）、[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（取り入れるもの）。[#5 の調査](../research/05-agent-status.md)も使う。[#6 の調査](../research/06-pad-and-pc.md)、[#7 の調査](../research/07-windows-automation.md)も使う
 
 ## 結論
 
@@ -59,7 +59,7 @@
 | `pad` | パッドから届くキーに名前を付ける。照明を使うときは、パッドの USB の ID も書く |
 | `global` | どのアプリが前にあっても効く割り当て |
 | `profiles` | 前面のアプリの条件と、そのアプリの情報（起動のしかた、入力欄の探し方、推論の強さの変え方）と、そのときの割り当て |
-| `status` | 状態の表示（パッドの照明、タスクトレイ）。中身は #13 で決める |
+| `status` | 状態の表示（パッドの照明、タスクトレイ、Windows の通知）。中身は[要件 05 の 7 章](05-status-and-approval.md#7-設定の書き方)で決めた |
 | `options` | 2 回押しの間隔、長押しの時間など |
 
 - プロファイルは、前面のアプリのプロセス名（実行ファイルの名前）で選ぶ。大文字と小文字は区別しない。上から順に見て、最初に合ったものを使う（[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)）。
@@ -90,7 +90,7 @@
 | `sendKeys` | キーを送る | `keys`（`"Ctrl+Enter"`。続けて送るなら配列） | 入れる |
 | `typeText` | 文字を入れる。IME に左右されにくい送り方（#7 の調査の 4 章） | `text`、`enter`（最後に Enter を押すか） | 入れる |
 | `sequence` | アクションを順に行う | `steps`（アクションの並び）。`{ "type": "wait", "ms": 100 }` で待つ | 入れる |
-| `approve` | 許可待ちに返事をする（#5 の調査の 1.5） | `decision`（`allowOnce` か `deny`） | U5 を入れたら |
+| `approve` | 許可待ちに返事をする（[#5 の調査の 1.5](../research/05-agent-status.md#15-承認を返すpermissionrequest)） | `decision`（`allowOnce` か `deny`）、`confirm`（1 回目は中身を見せ、2 回目で答える。既定は `true`。[要件 05 の 4.3](05-status-and-approval.md#43-押したときの流れclaude)） | U5 を入れたら |
 | `profile` | プロファイルを固定する、固定をやめる | `mode`（`lock` か `unlock`） | 後回し |
 | `run` | ほかのプログラムを動かす | `path`、`args` | 後回し |
 
@@ -100,7 +100,7 @@
 
 ## 7. サンプル
 
-#6 の調査の 5 章の割り当て案を、この形で書いたものです。`<…>` は、#3、#4、#12、#13 で確かめてから埋めます。
+#6 の調査の 5 章の割り当て案を、この形で書いたものです。`<…>` は、#3、#4 で確かめてから埋めます。`effort` は[要件 04 の 7 章](04-effort-stepping.md#7-設定の書き方)、`status` は[要件 05 の 7 章](05-status-and-approval.md#7-設定の書き方)の形です。
 
 ```jsonc
 {
@@ -141,7 +141,12 @@
       "focusInput": { "uia": { "controlType": "Edit", "name": "<#3 で確かめる>" } },
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
-        "apply": "<#12 で決める>"
+        "apply": {
+          "type": "menu",              // 推論のメニューで選ぶ
+          "open": "Ctrl+Shift+E",
+          "items": "<#3 で確かめる>"   // メニューの項目の探し方
+        },
+        "read": { "hooks": true, "uia": "<#3 で確かめる>" }
       },
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
@@ -156,7 +161,11 @@
       "match": { "process": ["<#4 で確かめる>.exe"] },
       "launch": { "path": "<#4 で確かめる>" },
       "focusInput": { "typeToFocus": true },  // 入力欄の外で文字を打つと入力欄に入る（00 の 4.2、実機）
-      "effort": { "apply": "<#12 で決める>" },
+      "effort": {
+        "levels": "<#4 で確かめる>",
+        "apply": { "type": "stepKeys", "down": "Ctrl+Shift+8", "up": "Ctrl+Shift+9", "waitMs": 2000 },
+        "read": { "uia": "<#4 で確かめる>" }
+      },
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
@@ -171,10 +180,15 @@
     }
   ],
 
-  // 状態の表示（#13 で決める）
+  // 状態の表示（要件 05 の 7 章）
   "status": {
-    "padLighting": { "enabled": true, "colors": "<#13 で決める>" },
-    "tray": { "enabled": true }
+    "padLighting": {
+      "enabled": true,
+      // 待機の色は書かない。パッドは元の照明に戻る
+      "colors": { "thinking": "blue", "permission": "yellow", "input": "yellow", "done": "green", "error": "red" }
+    },
+    "tray": { "enabled": true },
+    "notify": { "permission": true, "input": true, "done": true, "error": true, "doneMinWorkSeconds": 20, "showName": true }
   },
 
   "options": {
@@ -184,7 +198,7 @@
 }
 ```
 
-- U5（承認）を MVP に入れるなら、`pad.inputs` に `"approve": "F20"` と `"deny": "F21"` を足し、Claude のプロファイルに `{ "input": "approve", "action": { "type": "approve", "decision": "allowOnce" } }` などを足す。
+- U5（承認）を MVP に入れるなら、`pad.inputs` に `"approve": "F20"` と `"deny": "F21"` を足し、共通の割り当て（`global`）に `{ "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } }` と、`deny` の同じ形を足す。どのアプリが前にあっても効くように、プロファイルではなく共通に置く（[要件 05 の 4.2](05-status-and-approval.md#42-キー)）。
 - Copilot の `focusInput` の `typeToFocus` は、「入力欄の外で文字を打つと入力欄に入る」性質を使うやり方の仮の名前。実際のやり方は #4 で決める。
 
 ## 8. 読み込みと、すぐ反映すること
@@ -239,8 +253,8 @@
 
 - #3、#4: 7 章の `<…>` の値
 - #11: プロファイルの選び方（タイトルの条件を足すか、固定のしかた）
-- #12: `effort` の書き方と、速く回したときの間引き
-- #13: `status` の書き方と、状態ごとの色
+- #12: `effort` の書き方と、速く回したときの間引き → [要件 04](04-effort-stepping.md) で決めた
+- #13: `status` の書き方と、状態ごとの色 → [要件 05](05-status-and-approval.md) で決めた
 - #14: 記録の置き場所と、知らせ方の文面
 - #15: スキーマと中の検証を同じサンプルで確かめるテスト。サンプルの設定を配布物に入れる
 

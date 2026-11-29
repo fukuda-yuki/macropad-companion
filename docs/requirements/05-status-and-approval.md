@@ -3,7 +3,7 @@
 - Issue: [#13](https://github.com/fukuda-yuki/macropad-companion/issues/13)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている。承認（U5）を MVP に入れるかと、状態をどこに出すか（U8）は、所有者が決める（9 章）
-- 前提: D-009。[#5 の調査](../research/05-agent-status.md)（状態の判定表と承認、D-010、D-011）を使う。[#6 の調査](../research/06-pad-and-pc.md)（パッドの照明）も使う。要件 02（設定）、03（プロファイル）、04（推論の強さ）、06（非機能要件）、07（ビルドとテスト）も使う（プルリクエスト #20、#22、#21、#23、#24）。まだ main にないので、リンクにしていない
+- 前提: D-009。[#5 の調査](../research/05-agent-status.md)（状態の判定表と承認、D-010、D-011）を使う。[#6 の調査](../research/06-pad-and-pc.md)（パッドの照明）も使う。要件 [02](02-config.md)（設定）、[03](03-profile-switching.md)（プロファイル）、[04](04-effort-stepping.md)（推論の強さ）、[06](06-non-functional.md)（非機能要件）、[07](07-build-and-release.md)（ビルドとテスト）も使う
 
 ## 結論
 
@@ -231,7 +231,7 @@
 ```
 
 - 色の名前は `white`、`red`、`orange`、`yellow`、`green`、`cyan`、`blue`、`purple`、`pink`。常駐アプリが VIA の色の値に直す。
-- 承認（U5）を入れる場合は、共通の割り当てに次を足す。要件 02 の 7 章では Claude のプロファイルに足す例だったが、どのアプリが前にあっても効くように、共通の割り当てに置く（4.2）。
+- 承認（U5）を入れる場合は、共通の割り当てに次を足す。どのアプリが前にあっても効くように、プロファイルではなく共通の割り当てに置く（4.2）。要件 02 の 7 章も、この置き方に直した。
 
 ```jsonc
 { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
