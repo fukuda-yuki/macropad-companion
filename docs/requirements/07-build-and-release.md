@@ -1,8 +1,8 @@
-# 07 ビルド・配り方・更新・動作の確かめ方（案）
+# 07 ビルド・配り方・更新・動作の確かめ方
 
 - Issue: [#15](https://github.com/fukuda-yuki/macropad-companion/issues/15)
 - 書いた日: 2026-11-29
-- 状態: 案。所有者の確認を待っている。配る形と署名は、所有者が決める（9 章）
+- 状態: 決定（D-016。配るのは所有者だけ: D-022）。配る形と署名は、会社のルールを確かめてから所有者が決める（9 章）
 - 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008、[08 の技術スタック](../research/08-tech-stack.md)。[#5 の調査](../research/05-agent-status.md)（hooks の入れ方）も使う。要件 [02](02-config.md)（設定）、[03](03-profile-switching.md)（プロファイル）、[04](04-effort-stepping.md)（推論の強さ）、[06](06-non-functional.md)（非機能要件）も使う
 
 ## 結論
@@ -22,7 +22,7 @@
 | 3 | Releases のページから exe を落とし、`%LOCALAPPDATA%\Programs\macropad-companion\` に置く | 所有者 |
 | 4 | exe をダブルクリックする。SmartScreen の画面（「Windows によって PC が保護されました」）が出たら、「詳細情報」を押してから「実行」を押す（3.2） | 所有者 |
 | 5 | タスクトレイのメニューで、hooks を入れる。サインインのときに起動したければ、それも選ぶ（4.2、4.3） | 所有者 |
-| 6 | VIA で、今のパッドの割り当てをファイルに保存する。そのあと、常駐アプリが受け持つキーを F13〜F24 に変える | 所有者（頼まれたら、エージェントが computer use で行う） |
+| 6 | VIA で、今のパッドの割り当てをファイルに保存する。そのあと、常駐アプリが受け持つキーを F13〜F24 に変える（[要件 01 の 2 章と 3 章](01-use-cases.md#2-via-に残すものと常駐アプリに移すもの)） | 所有者（頼まれたら、エージェントが computer use で行う） |
 | 7 | 手順書（6 章）に沿って確かめ、結果を Issue に書く | 所有者か、許されたエージェント |
 | 8 | 問題がなければ、試しの版を正式な版にする | エージェント |
 
@@ -168,11 +168,24 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | `%USERPROFILE%\.copilot\hooks\` の自分のファイル | Copilot の hooks（#4 で使うと決めたとき） | 消す |
 | `HKCU\...\Run` の自分の値 | サインインのときの起動 | 消す |
 | `%APPDATA%\macropad-companion\state.json`、`secret.json` | 推論の段の覚え、トークン | 消す。hooks を外せば、トークンは要らない |
-| `%APPDATA%\macropad-companion\config.jsonc`、`config.schema.json` | 設定 | 聞く。既定は残す |
+| `%APPDATA%\macropad-companion\config.jsonc`、`app-settings.json`、`config.schema.json` | 設定と決まり文句 | 聞く。既定は残す |
 | `%USERPROFILE%\.claude\settings.json.macropad-companion-backup` | `settings.json` の写し | 聞く。既定は残す |
 | `%LOCALAPPDATA%\macropad-companion\logs\` | ログ | 聞く。既定は残す |
 | `%LOCALAPPDATA%\Programs\macropad-companion\` | exe | 本人が消す |
 | パッド | VIA の割り当て | 常駐アプリは触らない。戻すなら、1 章の 6 で保存した割り当てを VIA で読み込む |
+
+### 4.6 PC を替える
+
+設定は `%APPDATA%\macropad-companion\` の 1 つのフォルダにまとめてある（D-024）。新しい PC では、次の順に行う。
+
+1. 古い PC のタスクトレイのメニューで「設定のフォルダを開く」を選び、フォルダごと写す（USB メモリ、OneDrive など）。VIA で保存したパッドの割り当ても、同じフォルダに入れておくとよい。
+2. 新しい PC に .NET 10 のデスクトップ用ランタイムがあるかを確かめ、exe を置く（4.1）。
+3. 写したフォルダを、新しい PC の `%APPDATA%\macropad-companion\` に置いてから、常駐アプリを起動する。
+4. タスクトレイのメニューで、hooks を入れ直す（4.3）。hooks は PC ごとの Claude Code の設定に入るので、フォルダを写しても付いてこない。写した `secret.json` のトークンをそのまま使う。
+5. サインインのときに起動したければ、選び直す（4.2）。
+
+- パッドの割り当ては、パッドの中に残る。パッドを新しい PC につなげば、そのまま使える。
+- 記録（`%LOCALAPPDATA%\macropad-companion\logs\`）は写さなくてよい。
 
 ## 5. 自動で確かめる範囲
 
@@ -265,6 +278,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 - 常駐アプリは、自分を写さない、消さない、書き換えない。hooks とサインインのときの起動は、メニューで本人が選んだときだけ入れ、外すメニューも持つ。hooks を手で書く方法は用意しない
 - hooks を入れる前の `settings.json` の写しは、元のファイルの隣に 1 つだけ置く（D-015 の例外）
 - 権限に関わることは、Actions ではなく PC で確かめる
+- 使うのは所有者だけ（D-022）。説明と配り方は、所有者が使える最小にする。PC を替えるときは、設定のフォルダを写す（4.6、D-024）
 
 仮に決めたこと:
 
