@@ -39,11 +39,18 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>True when this process runs as part of a packaged (MSIX) app, such as a child of Claude Desktop.</summary>
+    /// <summary>
+    /// True when this process runs as part of a packaged (MSIX) app, such as a child of Claude Desktop.
+    /// A program started by Claude Code inside Claude Desktop gets no package name (GetCurrentPackageFullName
+    /// gave 15700 there on the owner's PC), but its files are still moved and it still stops with Claude Desktop.
+    /// So a parent process installed under WindowsApps counts too.
+    /// </summary>
     static bool InsidePackage()
     {
         uint length = 0;
-        return NativeMethods.GetCurrentPackageFullName(ref length, IntPtr.Zero) != NativeMethods.APPMODEL_ERROR_NO_PACKAGE;
+        if (NativeMethods.GetCurrentPackageFullName(ref length, IntPtr.Zero) != NativeMethods.APPMODEL_ERROR_NO_PACKAGE) return true;
+        try { return Apps.LaunchContext.PackagedHost() is not null; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or EntryPointNotFoundException) { return false; }
     }
 
     static void Fail(Exception? e)
