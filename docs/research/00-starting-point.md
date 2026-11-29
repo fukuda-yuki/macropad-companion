@@ -58,8 +58,8 @@
 ### 3.2 載っていないもの、問題になりそうなもの
 
 - 入力欄へ移るキー、承認・拒否のキー、音声入力のキーは公式の一覧にありません（公式）。
-- 承認: 2026 年 10 月以降は「Allow once」が Ctrl+Enter、「Always allow」が Ctrl+Shift+Enter という報告があります（古い版では逆）。許可カードの主ボタンが「Always allow」になり、反射的に押すと常に許可されてしまうという報告もあります（[#102136](https://github.com/anthropics/claude-code/issues/102136)）。どちらも未確認です。
-- 音声入力: 初期値は Ctrl+D で、設定で変更と「Hold to record」ができるという非公式の情報があります（未確認）。
+- 承認: 2026 年 10 月以降は「Allow once」が Ctrl+Enter、「Always allow」が Ctrl+Shift+Enter という報告があります（古い版では逆）。許可カードの主ボタンが「Always allow」になり、反射的に押すと常に許可されてしまうという報告もあります（[#102136](https://github.com/anthropics/claude-code/issues/102136)）。どちらも未確認です。→ #3 で、並びによってキーの意味が変わる報告と、見ていない許可カードが答えられていた報告を見つけました。承認はキーではなく hooks の返事で返します（[03 の 2.3](03-claude-desktop.md#23-承認のキー報告)）。
+- 音声入力: 初期値は Ctrl+D で、設定で変更と「Hold to record」ができるという非公式の情報があります（未確認）。→ #3 で、「Desktop には音声入力のキーがなく、マイクのボタンしかない」という報告も見つけました。PC で設定を見て確かめます（[03 の 2.4](03-claude-desktop.md#24-音声入力報告)）。
 - `keybindings.json` は Desktop では読まれません（[#84101](https://github.com/anthropics/claude-code/issues/84101)）。キーの割り当てをアプリ側で変える手段は今のところ見つかっていません。
 - 入力欄にカーソルがあると PgUp / PgDn が効きません（[#104413](https://github.com/anthropics/claude-code/issues/104413)）。
 - 左サイドバーは Ctrl+B という報告があります（[#105136](https://github.com/anthropics/claude-code/issues/105136)、未確認）。右のセッションレールはボタンでしか開閉できません（公式）。
@@ -75,7 +75,7 @@
 - hooks は、ターミナル、IDE の拡張、Desktop アプリ、クラウドのセッションで同じように動く、と hooks の公式リファレンスにあります（[公式 hooks](https://code.claude.com/docs/en/hooks)）。手元の PC ではまだ確かめていません。
 - hooks の種類は `command`、`http`、`mcp_tool`、`prompt`、`agent` です。HTTP の hooks は `url`・`headers`・`timeout` などを書き、イベントの JSON が POST で届きます。つながらないときは Claude Code がそのまま続ける（既定）とされていますが、細かい挙動はまだ読み切れていません（公式、一部未確認）。→ #5 で確かめました（[05 の 1.2](05-agent-status.md#12-hooks-の種類と常駐アプリが止まっているときの動き)）。
 - どの hooks にも `session_id`、`transcript_path`、`cwd`、`permission_mode`、`hook_event_name` が届きます。ツールのイベントには推論の強さ（`effort`）も入るという記載がありますが、まだ確かめていません。入っていれば、今の段を知る手がかりになります（#12）。→ #5 で公式に確かめました（[05 の 1.3](05-agent-status.md#13-届く情報)）。
-- 外からセッションを開いたりプロンプトを送ったりする URL スキームや CLI は見つかっていません（未確認）。
+- 外からセッションを開いたりプロンプトを送ったりする URL スキームや CLI は見つかっていません（未確認）。→ #3 で調べました。`claude://` のリンクで新しいセッションは開けますが、書きかけの文と入れ替わるので、常駐アプリでは使いません。今あるセッションを開くリンクはありません（[03 の 3 章](03-claude-desktop.md#3-リンクで開くclaude)）。
 
 ### 3.5 UI Automation
 
@@ -98,7 +98,7 @@ Anthropic が 2026 年 5 月に公開した、Claude Desktop と Bluetooth（BLE
 ### 4.1 公式の情報
 
 - Copilot CLI の上に作られたアプリです。macOS・Linux・Windows で動き、セッションごとに git の worktree とブランチを作ります。モードは Interactive・Plan・Autopilot、推論の強さはセッションごとに変えられます（[公式](https://docs.github.com/en/copilot/concepts/agents/github-copilot-app)、[ブログ](https://github.blog/news-insights/product-news/github-copilot-app-the-agent-native-desktop-experience/)）。
-- `copilot app` コマンドでアプリを開き、新しいセッションへのディープリンクを開けます。ディープリンクの説明ページもあります（[CLI リファレンス](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)、[Open with deep links](https://docs.github.com/en/copilot/how-tos/github-copilot-app/open-with-deep-links) は未読）。
+- `copilot app` コマンドでアプリを開き、新しいセッションへのディープリンクを開けます。ディープリンクの説明ページもあります（[CLI リファレンス](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)、[Open with deep links](https://docs.github.com/en/copilot/how-tos/github-copilot-app/open-with-deep-links) は未読）。→ #4 で読みました。`ghapp://sessions/<ID>` で決まったセッションを開けます（[04 の 3 章](04-copilot-app.md#3-リンクで開くghapp)）。
 - CLI には hooks と OpenTelemetry での監視があります（[hooks の説明](https://docs.github.com/en/copilot/concepts/customizations/hooks) は未読）。App で同じ hooks が動くかは未確認です。→ #5 で調べました（[05 の 2 章](05-agent-status.md#2-github-copilotcli-と-app)）。
 - 設定ファイルは `~/.copilot/settings.json` と、リポジトリの `.github/copilot/settings.json` です（公式）。
 - 公式のスラッシュコマンド一覧ページは、実際のアプリより項目が少ないです（実機で確認済み）。
