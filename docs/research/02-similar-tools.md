@@ -81,7 +81,7 @@
 | 推論の強さは常駐アプリが今の段を覚えて、1 段ずつ送る。ただし、速く回したときの間引きと、実際の段とのずれの直し方を足す（OpenMicro にはない） | OpenMicro | #12 |
 | 状態は hooks で受け、session_id でセッションを分ける | OpenMicro、agentsd | #5、#13 |
 | 失敗は StopFailure と PostToolUseFailure で知る（通知の文面から推測しない） | agentsd | #5、#13 |
-| 承認は hooks への応答で返す。時間切れは拒否。「常に許可」は既定では割り当てない | agentsd | #5、#13 |
+| 承認は hooks への応答で返す。時間切れは拒否。「常に許可」は既定では割り当てない。→ #5 で「時間切れでも拒否しない」に変えた（D-011、[05 の 1.5](05-agent-status.md#15-承認を返すpermissionrequest)） | agentsd | #5、#13 |
 | hooks を入れるときは、ほかのツールの設定を残し、外すときは自分の分だけを消す | OpenMicro、agentsd | #5、#15 |
 | hooks が入っているか、常駐アプリが動いているかを点検して、だめなら知らせる | streamdeck-claude、ClaudeMicro の失敗談 | #13、#14 |
 | 状態ごとに色を決める（白・青・緑・黄・赤）。→ #13 で、考え中は青、許可待ちと入力待ちは黄、完了は緑、エラーは赤にし、待機ではパッドを元の照明に戻すことにした（[要件 05 の 2.1](../requirements/05-status-and-approval.md#21-状態の種類と色)） | Codex Micro、agentsd | #13 |
