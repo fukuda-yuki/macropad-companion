@@ -1,0 +1,80 @@
+using MacropadCompanion.Core.Input;
+
+namespace MacropadCompanion.Core.Config;
+
+/// <summary>
+/// The settings read from config.jsonc (requirement 02). Immutable: a reload builds a new one and
+/// swaps it in whole (D-031).
+/// </summary>
+public sealed record AppConfig(
+    int Version,
+    PadConfig Pad,
+    IReadOnlyList<Binding> Global,
+    IReadOnlyList<Profile> Profiles,
+    ConfigOptions Options)
+{
+    /// <summary>The inputs that have a binding with the given press kind, in any list.</summary>
+    public bool HasBinding(string input, PressKind on) =>
+        Global.Any(b => b.Input == input && b.On == on) ||
+        Profiles.Any(p => p.Bindings.Any(b => b.Input == input && b.On == on));
+}
+
+/// <summary>Names for the keys the pad sends, and the pad's lighting (opaque for now).</summary>
+public sealed record PadConfig(string? Name, IReadOnlyDictionary<string, KeyChord> Inputs, JNode? Lighting);
+
+/// <summary>
+/// A profile: the foreground apps it matches, and its bindings. App-specific sections
+/// (launch, focusInput, effort, dictation) are kept as nodes until the issues that use them.
+/// </summary>
+public sealed record Profile(
+    string Id,
+    string Name,
+    IReadOnlyList<string> Processes,
+    IReadOnlyList<Binding> Bindings,
+    IReadOnlyDictionary<string, JNode> Sections,
+    int Line)
+{
+    /// <summary>True when the process name matches. "claude", "claude.exe" and "Claude.EXE" are the same.</summary>
+    public bool Matches(string processName)
+    {
+        string p = Normalize(processName);
+        return Processes.Any(x => Normalize(x) == p);
+    }
+
+    internal static string Normalize(string name)
+    {
+        string n = name.Trim().ToLowerInvariant();
+        return n.EndsWith(".exe", StringComparison.Ordinal) ? n[..^4] : n;
+    }
+}
+
+/// <summary>An input and how it is pressed, mapped to an action. A null action turns a global binding off.</summary>
+public sealed record Binding(string Input, PressKind On, ActionSpec? Action, int Line);
+
+/// <summary>An action: its type and its node (the items of each type are read by the issue that runs it).</summary>
+public sealed record ActionSpec(string Type, JNode Node)
+{
+    public static readonly IReadOnlyList<string> KnownTypes =
+    [
+        "bringToFront", "focusInput", "effort", "sendKeys", "typeText", "sequence",
+        "approve", "goToWaiting", "snippets", "dictation", "profile", "run",
+    ];
+}
+
+/// <summary>Timing and port options (requirement 02, chapters 4 and 5; design 01, chapter 6).</summary>
+public sealed record ConfigOptions(int DoublePressMs, int HoldMs, int HooksPort)
+{
+    public static readonly ConfigOptions Default = new(350, 600, 47613);
+}
+
+/// <summary>A message about the settings, with the line it refers to (0 when it has no line).</summary>
+public sealed record ConfigMessage(string File, int Line, string Text)
+{
+    public override string ToString() => Line > 0 ? $"{File} の {Line} 行目: {Text}" : $"{File}: {Text}";
+}
+
+/// <summary>The result of reading config.jsonc. Config is null when there is at least one error.</summary>
+public sealed record ConfigResult(AppConfig? Config, IReadOnlyList<ConfigMessage> Errors, IReadOnlyList<ConfigMessage> Warnings)
+{
+    public bool Ok => Config is not null;
+}

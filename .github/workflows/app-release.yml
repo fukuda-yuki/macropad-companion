@@ -1,0 +1,83 @@
+# Build the app on a tag push and put the exe on GitHub Releases as a pre-release (requirement 07, chapters 1 and 2.3).
+#
+# Tag: v<version>, e.g. v0.1.0. The version goes into the exe.
+name: app-release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the tag
+        id: tag
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version '${version}' is not x.y.z" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build
+        run: dotnet build MacropadCompanion.slnx -c Release -p:Version=${{ steps.tag.outputs.version }}
+
+      - name: Test
+        run: |
+          dotnet test tests/MacropadCompanion.Core.Tests -c Release --no-build
+          dotnet test tests/MacropadCompanion.Windows.Tests -c Release --no-build
+        timeout-minutes: 10
+
+      - name: Publish the exe
+        run: dotnet publish src/MacropadCompanion -c Release -o out -p:Version=${{ steps.tag.outputs.version }}
+
+      - name: Checksums
+        shell: bash
+        run: |
+          cd out
+          test "$(ls)" = "macropad-companion.exe"
+          sha256sum macropad-companion.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Release notes
+        shell: bash
+        run: |
+          {
+            echo "macropad-companion の試しの版（プレリリース）です。"
+            echo
+            echo "- 入れ方: \`macropad-companion.exe\` を \`%LOCALAPPDATA%\\Programs\\macropad-companion\\\` に置いて、ダブルクリックします。"
+            echo "- 署名はありません。「Windows によって PC が保護されました」が出たら、「詳細情報」を押してから「実行」を押します。"
+            echo "- 動かすには、.NET 10 のデスクトップ用ランタイムが要ります。"
+            echo "- GitHub Actions で、タグ \`${GITHUB_REF_NAME}\` のコードから作りました。"
+            echo
+            echo "SHA-256（PowerShell の \`Get-FileHash\` の値と同じなら、中身も同じです）:"
+            echo
+            echo '```'
+            cat out/SHA256SUMS.txt
+            echo '```'
+          } > notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "${GITHUB_REF_NAME}" out/macropad-companion.exe out/SHA256SUMS.txt \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "macropad-companion ${GITHUB_REF_NAME}" \
+            --notes-file notes.md \
+            --prerelease \
+            --verify-tag

@@ -3,7 +3,7 @@
 # Tags:
 #   spike-<folder>-v<version>  builds spikes/<folder> as a pre-release,
 #                              e.g. spike-01-pc-check-v0.1.0
-# The product app gets its own tag pattern when it exists (M3).
+# The product app uses v<version> tags: see app-release.yml.
 name: release
 
 on:

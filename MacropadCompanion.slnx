@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MacropadCompanion.Core/MacropadCompanion.Core.csproj" />
+    <Project Path="src/MacropadCompanion/MacropadCompanion.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MacropadCompanion.Core.Tests/MacropadCompanion.Core.Tests.csproj" />
+    <Project Path="tests/MacropadCompanion.Windows.Tests/MacropadCompanion.Windows.Tests.csproj" />
+  </Folder>
+</Solution>
