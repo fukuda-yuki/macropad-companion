@@ -71,11 +71,26 @@
 ### 4.2 日本語 IME
 
 - 今の VIA のマクロは、日本語 IME がオンだと崩れるので、先頭で IME を切っている（実機、[00 の 2 章](00-starting-point.md#2-via-だけでやってみてわかった限界)）。
-- `KEYEVENTF_UNICODE` の文字を IME がどう扱うかは、公式の文書に書かれていない。IME を通らずにそのまま入る見込みだが、PC で確かめる（推測）。
+- `KEYEVENTF_UNICODE` の文字を IME がどう扱うかは、公式の文書に書かれていない。IME を通らずにそのまま入る見込みだが、PC で確かめる（推測）。→ #39 で確かめた（下の 4.2.1）。
 - ほかのアプリの IME をオフにする公式の手段は見当たらない。
   - `ImmGetContext` は、ほかのプロセスのウィンドウには使えない（報告、[Microsoft Q&A](https://learn.microsoft.com/en-us/answers/a/1885356)。AI の回答で、確かとはいえない）。
   - IME のウィンドウに `WM_IME_CONTROL` の `IMC_SETOPENSTATUS` を送る方法は、Windows CE の文書にはあるが、デスクトップの文書の一覧には載っていない（公式、[WM_IME_CONTROL](https://learn.microsoft.com/windows/win32/intl/wm-ime-control)、[CE の IMC_SETOPENSTATUS](https://learn.microsoft.com/en-us/previous-versions/windows/embedded/ee491734(v=winembedded.80))）。使うなら、文書にない方法になる。
 - 変換中でまだ確定していない文字は、入力欄にまだ入っていない（報告、[Microsoft の社員だった人のブログの保存版、2006](https://archives.miloush.net/michkap/archive/2006/03/11/549624.html)）。ユーザーが変換の途中で常駐アプリが文字を送ると、混ざるおそれがある（推測）。
+
+#### 4.2.1 PC で確かめた結果（2026-11-29、#39）
+
+実機。Windows 11、Microsoft IME、キー配列は日本語。[spikes/02-ui-actions](../../spikes/02-ui-actions/) のスクリプトが自分で開いた小さな窓（Windows の標準の入力欄）で試しました。Claude と Copilot の入力欄では、まだ試していません。
+
+| 試したこと | IME オフ | IME オン（ひらがな） |
+|---|---|---|
+| 決まり文句を `KEYEVENTF_UNICODE` で入れる（英字、数字、記号、カタカナ、漢字） | 全部そのまま入った | カタカナの「テスト」だけが IME に取られ、未確定の「てすと」になった。英字、数字、記号、漢字は入った |
+| ふつうのキー（仮想キー）で `abc` を打つ | `abc` が入った | 未確定の「あｂｃ」になった |
+| そのあと Enter | 入力欄に Enter が届いた | Enter は変換の確定に使われ、入力欄には届かなかった |
+| Unicode で入れたあとに Enter | 届いた | 届いた（未確定の文字がないとき） |
+
+- IME のオンとオフは、`WM_IME_CONTROL`（`IMC_SETOPENSTATUS`）で、外から読んで変えられた。元にも戻せた。
+- このことから、決まり文句を入れるときは、IME を一時的にオフにしてから入れ、終わったら元に戻すのが安全です（D-027、仮）。IME がオンのまま `KEYEVENTF_UNICODE` で入れると、カタカナが崩れることがある。
+- Claude（Chromium）と Copilot（WebView2）の入力欄で同じになるかは、まだ確かめていない（#39 に残した）。
 
 ### 4.3 貼り付け（クリップボード）
 

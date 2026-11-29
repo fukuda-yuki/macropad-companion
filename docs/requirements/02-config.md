@@ -164,9 +164,10 @@
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
         "apply": {
-          "type": "menu",              // 推論のメニューで選ぶ
-          "open": "Ctrl+Shift+E",
-          "items": "<#36 で確かめる>"   // メニューの項目の探し方
+          "type": "menu",              // 推論のメニューで選ぶ（D-026、要件 04 の 7 章）
+          "open": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } },
+          "submenu": { "uia": { "controlType": "MenuItem", "namePrefix": "エフォート" } },
+          "items": { "controlType": "RadioButton", "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" } }
         },
         // モデルのボタンの名前「モデル：<モデル> <推論の強さ>」の最後の語を読む（調査 03 の 4.1）
         "read": { "hooks": true, "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
