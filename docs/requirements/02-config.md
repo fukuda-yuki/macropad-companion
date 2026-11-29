@@ -156,7 +156,7 @@
       "id": "claude",
       "name": "Claude",
       "match": { "process": ["claude.exe"] },   // 調査 03 の 4.1（実機）
-      "launch": { "path": "<#35 で決める>" },      // 版ごとに置き場所が変わる（調査 03 の 4.1）
+      "launch": { "appId": "Claude_pzs8sxrjxfjjc!Claude" },   // MSIX なので、版で変わらないアプリの ID で起動する（実機、#49）
       // 名前は画面の言語で変わり、ID は起動のたびに変わるので、種類とクラスで探す（調査 03 の 4.1）
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       // 音声入力のキーはなく、「長押しして録音」のボタンを押す（調査 03 の 4.1、U6）
