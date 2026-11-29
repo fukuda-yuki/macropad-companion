@@ -10,6 +10,12 @@ internal static class NativeMethods
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_KEYUP = 0x0002;
 
+    /// <summary>Returned by GetCurrentPackageFullName when the process does not run as part of a package.</summary>
+    public const int APPMODEL_ERROR_NO_PACKAGE = 15700;
+
+    [DllImport("kernel32.dll")]
+    public static extern int GetCurrentPackageFullName(ref uint length, IntPtr name);
+
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
@@ -143,6 +149,7 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeoutMs, out IntPtr result);
 
+    // The parent processes and their program files, to see a start from inside Claude Desktop (#66).
     public const uint TH32CS_SNAPPROCESS = 0x00000002;
     public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     public static readonly IntPtr INVALID_HANDLE_VALUE = new(-1);

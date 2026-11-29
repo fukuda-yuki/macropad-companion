@@ -100,52 +100,6 @@ internal sealed class AppController : IDisposable
     /// <summary>The settings in use, or null.</summary>
     public AppConfig? Current => config;
 
-    /// <summary>The Store-style app this app was started from, such as "Claude", or null (#66). Read once at start.</summary>
-    public string? StartedFrom { get; } = Apps.LaunchContext.PackagedHost();
-
-    /// <summary>The app's hooks in Claude's settings.json, as last checked. Null before the first check.</summary>
-    public HooksState? HooksFileState { get; private set; }
-
-    /// <summary>The launch host or the hooks state changed.</summary>
-    public event Action? SetupChanged;
-
-    public const string StaleHooksText =
-        "Claude の知らせの合言葉（トークン）が古くなっています。このままでは、Claude の状態も許可の確認も届きません。" +
-        "タスクトレイのアイコンを右クリックして、「Claude の知らせを直す（hooks を入れ直す）」を押してください。";
-
-    /// <summary>What the owner should fix in how the app runs on this PC (#66). Empty when all is fine.</summary>
-    public IReadOnlyList<string> SetupProblems
-    {
-        get
-        {
-            var list = new List<string>();
-            if (StartedFrom is not null) list.Add(StartedFromText(StartedFrom));
-            if (HooksFileState == HooksState.Stale) list.Add(StaleHooksText);
-            return list;
-        }
-    }
-
-    public static string StartedFromText(string host) =>
-        $"このアプリは {host} の中から起動されています。{host} を閉じると、このアプリも止まります。" +
-        "設定とログも、いつもとは別の場所に保存されます。いったん終了して、エクスプローラーかスタートメニューから起動し直してください。";
-
-    /// <summary>
-    /// Read Claude's settings.json again and keep the state of the app's hooks. When they became out of date,
-    /// log it and, with <paramref name="notify"/>, tell the owner. The file is not changed here: only the owner
-    /// changes it from the tray menu (D-034).
-    /// </summary>
-    public HooksState CheckHooksFile(bool notify)
-    {
-        (int port, string token) = HookAddress;
-        HooksState now = Hooks.ClaudeHooksFile.State(port, token);
-        if (now == HooksFileState) return now;
-        HooksFileState = now;
-        Log.Write("hooks-file", ("state", now.ToString().ToLowerInvariant()));
-        if (notify && now == HooksState.Stale) Notice?.Invoke(StaleHooksText, true);
-        SetupChanged?.Invoke();
-        return now;
-    }
-
     void OnConfigLoaded(ConfigResult result, bool changed)
     {
         if (!changed || result.Config is null) return;
@@ -154,7 +108,6 @@ internal sealed class AppController : IDisposable
         pressTimer.Stop();
 
         StartHooks(config.Options.HooksPort);
-        CheckHooksFile(notify: true);
 
         keysOfInputs.Clear();
         foreach ((string input, KeyChord key) in config.Pad.Inputs) keysOfInputs[input] = key;
@@ -439,12 +392,37 @@ internal sealed class AppController : IDisposable
         hooks?.Dispose();
         hooks = new HookServer(port, hookToken, post);
         hooks.Received += OnHookEvent;
+        hooks.Refused += OnHookRefused;
         if (hooks.Start() is string problem)
         {
             hooks.Dispose();
             hooks = null;
             Notice?.Invoke(problem, true);
+            return;
         }
+        RepairHooksFile();
+    }
+
+    long lastRepairCheckMs = long.MinValue;
+
+    /// <summary>
+    /// The hooks in Claude's settings.json carry another token or port, for example the token of a copy of the app
+    /// that ran inside Claude Desktop (#66). Write them again with ours, so Claude's events are taken (D-036).
+    /// Hooks the owner did not install are never added.
+    /// </summary>
+    void RepairHooksFile()
+    {
+        lastRepairCheckMs = Environment.TickCount64;
+        (int port, string token) = HookAddress;
+        if (ClaudeHooksFile.State(port, token) != HooksFileState.Stale) return;
+        if (ClaudeHooksFile.Repair(port, token) is string problem) Notice?.Invoke(problem, true);
+        else Notice?.Invoke("Claude の知らせの設定（settings.json）の合言葉が古かったので、今の合言葉に直しました。", false);
+    }
+
+    void OnHookRefused(string reason)
+    {
+        // A wrong token: settings.json may have changed while the app ran. Look again, at most once a minute.
+        if (reason == "token" && Environment.TickCount64 - lastRepairCheckMs >= 60_000) RepairHooksFile();
     }
 
     void OnHookEvent(HookEvent e, HookServer.PermissionWait? wait)
