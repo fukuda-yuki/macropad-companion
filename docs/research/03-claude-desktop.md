@@ -21,7 +21,7 @@
 |---|---|---|---|
 | アプリを前に出す（U1） | パッドのキーを受けた直後に `SetForegroundWindow`（07 の 2 章） | 起動していなければ exe を起動する | ホットキーの直後に前に出せるか（01 の 4 章の 5） |
 | 入力欄へ移る（U4） | UI Automation で入力欄（4.1）を探し、カーソルを移す | 入力欄のあたりをクリックする。今の VIA と同じ Ctrl+Tab 2 回 | 入力欄は見えた（実機）。カーソルを移せるか（所有者がいるときに試す） |
-| 推論の強さ（U3） | 入力欄が空のときだけ、`/effort <段>` を送る（[要件 04](https://github.com/fukuda-yuki/macropad-companion/pull/21)）。今の段は、モデルのボタンの表示から読み直す（4.1） | 推論のメニュー（Ctrl+Shift+E） | メニューが開くか（7 章） |
+| 推論の強さ（U3） | 入力欄が空のときだけ、`/effort <段>` を送る（[要件 04](../requirements/04-effort-stepping.md)）。今の段は、モデルのボタンの表示から読み直す（4.1） | 推論のメニュー（Ctrl+Shift+E） | メニューが開くか（7 章） |
 | 状態を知る（U8） | HTTP の hooks（[05](05-agent-status.md)、D-010） | Claude Desktop Buddy（BLE）。UI Automation で画面の表示を読む | Code タブで hooks が届くか（試しの hooks を足すので、所有者の OK が要る。M2） |
 | 承認（U5） | PermissionRequest の hooks への返事（D-011） | なし。キーでは返さない（2.3） | 許可カードのボタンとキーの表示（7 章の手順） |
 | 許可待ちのセッションへ移る（U9） | 決まっていない。公式のリンクに、今あるセッションを開く形はない（3 章） | サイドバーのセッションのボタンを UI Automation で押す（4.1。推測） | サイドバーは見えた。どのボタンが許可待ちのセッションかを、hooks の情報と結びつけられるか（M2） |
@@ -63,7 +63,7 @@
 ここから考えたこと（推測）:
 
 - キーで承認すると、取り違えが起きうる。今のパッドの承認キー（Claude では Ctrl+Enter）も同じです。Claude が前にあるときしか効かず、並びが変わると「常に許可」になるおそれがあります。
-- 常駐アプリは、承認を hooks の返事で返します（D-011）。Claude Desktop に Ctrl+Enter と Ctrl+Shift+Enter を送ることはしません。これは、承認（U5）を常駐アプリで受け持つことをすすめる理由の 1 つになります（[要件 05](https://github.com/fukuda-yuki/macropad-companion/pull/25) の 4 章）。
+- 常駐アプリは、承認を hooks の返事で返します（D-011）。Claude Desktop に Ctrl+Enter と Ctrl+Shift+Enter を送ることはしません。これは、承認（U5）を常駐アプリで受け持つことをすすめる理由の 1 つになります（[要件 05](../requirements/05-status-and-approval.md) の 4 章）。
 
 ### 2.4 音声入力（報告）
 
@@ -101,7 +101,7 @@ Claude Desktop は `claude://` のリンクを受けます（公式、[Open Clau
 
 | 書き出すもの | 使い道 |
 |---|---|
-| アプリのウィンドウのプロセス名、クラス名、版、置き場所 | 前面のアプリの見分け（[要件 03](https://github.com/fukuda-yuki/macropad-companion/pull/22)） |
+| アプリのウィンドウのプロセス名、クラス名、版、置き場所 | 前面のアプリの見分け（[要件 03](../requirements/03-profile-switching.md)） |
 | 入力欄の候補（カーソルを置ける Edit と Document）と、使える操作 | U4 |
 | ボタンとメニューの名前、ショートカットのキーの表示 | U3、U5、U6 |
 | 「High」「Opus」など、短い表示の文字 | 今の推論の強さとモデルを読めるか（U3） |
@@ -118,7 +118,7 @@ Claude Desktop は `claude://` のリンクを受けます（公式、[Open Clau
 
 アプリの見分け
 
-- プロセス名は `claude`、ウィンドウのクラスは `Chrome_WidgetWin_1`、題名はいつも「Claude」です。題名にセッション名は入りません。前面のアプリはプロセス名で見分けます（[要件 03](https://github.com/fukuda-yuki/macropad-companion/pull/22)）。
+- プロセス名は `claude`、ウィンドウのクラスは `Chrome_WidgetWin_1`、題名はいつも「Claude」です。題名にセッション名は入りません。前面のアプリはプロセス名で見分けます（[要件 03](../requirements/03-profile-switching.md)）。
 - 置き場所は `%ProgramFiles%\WindowsApps\Claude_<版>_x64__<発行元>\app\Claude.exe` です。版ごとに場所が変わるので、起動するときは場所を覚えず、`claude://` のリンクの登録先や、パッケージの情報から探します（推測）。
 
 中が見えるか
@@ -147,10 +147,10 @@ Claude Desktop は `claude://` のリンクを受けます（公式、[Open Clau
 
 | 口 | わかっていること | 詳しく書いた場所 |
 |---|---|---|
-| hooks | Desktop でも同じように動くと公式にある。手元では未確認。所有者の `settings.json` には、すでにほかの hooks が入っている（実機）。常駐アプリが hooks を入れるときは、消さずに足す | [05 の 1 章](05-agent-status.md#1-claude-code-の-hooks)、[要件 07](https://github.com/fukuda-yuki/macropad-companion/pull/24) の 4 章 |
+| hooks | Desktop でも同じように動くと公式にある。手元では未確認。所有者の `settings.json` には、すでにほかの hooks が入っている（実機）。常駐アプリが hooks を入れるときは、消さずに足す | [05 の 1 章](05-agent-status.md#1-claude-code-の-hooks)、[要件 07](../requirements/07-build-and-release.md) の 4 章 |
 | Claude Desktop Buddy（BLE） | 状態の受け取りと、1 回だけの許可と拒否ができる。開発者モードが要る | 05 の 3 章、[00 の 3.6](00-starting-point.md#36-claude-desktop-buddyble) |
 | リンク（`claude://`） | 新しいセッションは開ける。今あるセッションは開けない | 3 章 |
-| 会社の管理設定 | この PC には、Claude Code の管理設定はなかった（実機。claude.ai の組織から届く設定は、PC からは見えない） | 05 の 6 章、[要件 06](https://github.com/fukuda-yuki/macropad-companion/pull/23) の 4.2 |
+| 会社の管理設定 | この PC には、Claude Code の管理設定はなかった（実機。claude.ai の組織から届く設定は、PC からは見えない） | 05 の 6 章、[要件 06](../requirements/06-non-functional.md) の 4.2 |
 | PC の決まり | スクリプトを止めるグループポリシーはなく、スマート アプリ コントロール（評判のないアプリを止める Windows の機能）はオフだった（実機） | 要件 06 の 4.2 |
 
 ## 6. PC で確かめること
@@ -202,8 +202,9 @@ Claude Desktop は `claude://` のリンクを受けます（公式、[Open Clau
 
 決めたこと:
 
-- 常駐アプリは、Claude Desktop にキーで承認を送らない。承認は hooks の返事で返す（D-011 のまま。2.3）
-- 常駐アプリは、`claude://` のリンクを使わない（3 章）
+- 常駐アプリは、Claude Desktop にキーで承認を送らない。承認は hooks の返事で返す（D-019。D-011 のまま。2.3）
+- 常駐アプリは、`claude://` のリンクを使わない（D-020。3 章）
+- 入力欄に書きかけの文があるときは、何も書き込まない（D-021。4.1）
 
 決まっていないこと:
 

@@ -3,7 +3,7 @@
 - Issue: [#12](https://github.com/fukuda-yuki/macropad-companion/issues/12)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている。アプリへの送り方は、PC で確かめるまで仮
-- 前提: U3（[#9](https://github.com/fukuda-yuki/macropad-companion/issues/9)「ノブで推論の強さを 1 段ずつ上げ下げし、今の段が画面でわかる」）、D-001、D-008、D-009、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)。[#5 の調査](../research/05-agent-status.md)も使う。[#6 の調査](../research/06-pad-and-pc.md)、[#7 の調査](../research/07-windows-automation.md)も使う。設定の要件 02（プルリクエスト #20）も使う。まだ main にないので、リンクにしていない
+- 前提: U3（[#9](https://github.com/fukuda-yuki/macropad-companion/issues/9)「ノブで推論の強さを 1 段ずつ上げ下げし、今の段が画面でわかる」）、D-001、D-008、D-009、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)。[#5 の調査](../research/05-agent-status.md)も使う。[#6 の調査](../research/06-pad-and-pc.md)、[#7 の調査](../research/07-windows-automation.md)も使う。[設定の要件 02](02-config.md)も使う
 
 ## 結論
 
@@ -239,7 +239,7 @@ Copilot のプロファイルの `effort`:
 
 - `{level}` は、行き先の段の名前に置き換える。
 - ノブを押したときの段は、割り当ての `{ "type": "effort", "set": "high" }` で決める（設定の要件 02 のサンプルのとおり）。
-- 設定の要件 02 とこの文書が両方 main に入ったら、02 のサンプルをこの形に直す。
+- 設定の要件 02 のサンプルは、この形に直した。
 
 ## 8. モデルの切り替え（将来）
 

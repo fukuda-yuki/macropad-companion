@@ -21,9 +21,9 @@
 |---|---|---|---|
 | アプリを前に出す（U1） | パッドのキーを受けた直後に `SetForegroundWindow`（07 の 2 章） | 起動していなければ exe を起動する | ホットキーの直後に前に出せるか（01 の 4 章の 5） |
 | 入力欄へ移る（U4） | UI Automation で入力欄（4.1）を探し、カーソルを移す | 入力欄の外で文字を打つと入力欄に入る（実機）。今の VIA の「x を打って消す」と同じ | 入力欄は見えた（実機）。カーソルを移せるか |
-| 推論の強さ（U3） | 入力欄にカーソルを移してから、Ctrl+Shift+8 / 9 を間をあけて送る（[要件 04](https://github.com/fukuda-yuki/macropad-companion/pull/21)）。今の段は、モデルのボタンの名前から読み直す（4.1） | モデルと推論のメニュー（Ctrl+Shift+E）で直接選ぶ | 送る間隔。メニューで選べるか（computer use） |
+| 推論の強さ（U3） | 入力欄にカーソルを移してから、Ctrl+Shift+8 / 9 を間をあけて送る（[要件 04](../requirements/04-effort-stepping.md)）。今の段は、モデルのボタンの名前から読み直す（4.1） | モデルと推論のメニュー（Ctrl+Shift+E）で直接選ぶ | 送る間隔。メニューで選べるか（computer use） |
 | 状態を知る（U8） | hooks（05 の 2.1）。App でユーザーの hooks が動くかは未確認 | UI Automation で、一覧の各セッションの状態（「Idle」など）を読む（4.1） | 試しの hooks で確かめる（所有者の OK が要る。M2）。許可待ちのときに何と出るか |
-| 承認（U5） | VIA の Enter / Esc（[要件 05](https://github.com/fukuda-yuki/macropad-companion/pull/25) の 4 章） | UI Automation で承認カードのボタンを押す | 承認カードが見えるか（スクリプト。カードが出ているときに動かす） |
+| 承認（U5） | VIA の Enter / Esc（[要件 05](../requirements/05-status-and-approval.md) の 4 章） | UI Automation で承認カードのボタンを押す | 承認カードが見えるか（スクリプト。カードが出ているときに動かす） |
 | 許可待ちのセッションへ移る（U9） | `ghapp://sessions/<ID>` を開く（3 章） | 一覧のセッションの部品を UI Automation で押す（4.1）。コマンドパレット（Ctrl+K） | hooks の `sessionId`、リンクの ID、一覧の部品の ID が同じか（M2） |
 | 音声入力（U6） | VIA のまま（Ctrl+Space の長押し。実機） | なし | なし |
 | 新しいセッション（U7） | VIA のまま | `ghapp://`（新しい画面を開く） | なし |

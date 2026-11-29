@@ -3,7 +3,7 @@
 - Issue: [#11](https://github.com/fukuda-yuki/macropad-companion/issues/11)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている。アプリを前に出す動きは、PC で確かめるまで仮
-- 前提: U1・U2・U11（[#9](https://github.com/fukuda-yuki/macropad-companion/issues/9) とその所有者のコメント）、D-001、D-008、D-009、[02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（プロセス名で見分ける）、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)。[#6 の調査](../research/06-pad-and-pc.md)、[#7 の調査](../research/07-windows-automation.md)も使う。設定の要件 02、推論の要件 04（プルリクエスト #20、#21）も使う。まだ main にないので、リンクにしていない
+- 前提: U1・U2・U11（[#9](https://github.com/fukuda-yuki/macropad-companion/issues/9) とその所有者のコメント）、D-001、D-008、D-009、[02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（プロセス名で見分ける）、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)。[#6 の調査](../research/06-pad-and-pc.md)、[#7 の調査](../research/07-windows-automation.md)も使う。[設定の要件 02](02-config.md)、[推論の要件 04](04-effort-stepping.md)も使う
 
 ## 結論
 

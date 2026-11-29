@@ -3,7 +3,7 @@
 - Issue: [#6](https://github.com/fukuda-yuki/macropad-companion/issues/6)
 - 調べた日: 2026-11-29
 - 調べ方: QMK（パッドのファームウェア）と VIA のソースコードと公式ドキュメント、Microsoft の公式ドキュメント、KB16 の改造ファームウェアの公開ページを読んだ。PC とパッドではまだ試していない
-- 前提: D-008（キーボードのフックを使わず、F13〜F24 を `RegisterHotKey` で受ける）と D-009（VIA にできることは VIA に任せる）。#7 の調査（プルリクエスト #18 の `07-windows-automation.md`）も使う。まだ main にないので、リンクにしていない
+- 前提: D-008（キーボードのフックを使わず、F13〜F24 を `RegisterHotKey` で受ける）と D-009（VIA にできることは VIA に任せる）。[#7 の調査](07-windows-automation.md)も使う
 
 ## 結論
 

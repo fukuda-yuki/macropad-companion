@@ -35,7 +35,7 @@
 - WinForms と UI Automation は .NET 10 でも使える。UI Automation のクラス（`System.Windows.Automation`）は WPF の部品にあるので、プロジェクトに WPF の参照（`UseWPF`）も足す。WinForms の参照だけでは、コンパイルが通らなかった（実機）。部品は PC の .NET に入っているので、exe の隣に DLL を置かなくてよい。
 - JSON は、.NET に入っている `System.Text.Json` で読む。コメントと、最後の要素のあとのカンマを読み飛ばす設定がある（[公式](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/invalid-json)）。外部のライブラリは要らない。
 - C# の言語版は、.NET 10 の既定（C# 14）のまま使う（実機）。
-- 試しのビルドの手順と結果は、要件 07 の 7 章に書く（プルリクエスト #24）。
+- 試しのビルドの手順と結果は、[要件 07 の 7 章](../requirements/07-build-and-release.md#7-クラウドの-linux-で作るとき)に書く。
 
 ## 所有者の指定との違い
 
