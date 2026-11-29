@@ -115,4 +115,31 @@ internal static class NativeMethods
 
     [StructLayout(LayoutKind.Sequential)]
     public struct INPUT { public uint type; public InputUnion u; }
+
+    public const uint KEYEVENTF_UNICODE = 0x0004;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct GUITHREADINFO
+    {
+        public int cbSize, flags;
+        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+        public RECT rcCaret;
+    }
+
+    /// <summary>The window with the keyboard focus, in the thread of the foreground window when the thread id is 0.</summary>
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+
+    /// <summary>The IME window of a window in any process, to read and change the IME state (D-027).</summary>
+    [DllImport("imm32.dll")]
+    public static extern IntPtr ImmGetDefaultIMEWnd(IntPtr hWnd);
+
+    public const uint WM_IME_CONTROL = 0x0283;
+    public const int IMC_GETOPENSTATUS = 0x0005, IMC_SETOPENSTATUS = 0x0006;
+    public const uint SMTO_ABORTIFHUNG = 0x0002;
+
+    /// <summary>Like SendMessage, but gives up when the other app hangs.</summary>
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeoutMs, out IntPtr result);
 }

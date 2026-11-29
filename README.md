@@ -2,7 +2,7 @@
 
 手持ちのマクロパッド（いまは DOIO KB16-01）を、AI エージェントのアプリ（Claude Desktop の Code タブ、GitHub Copilot App など）のための手元のコントローラーに変える、Windows の常駐アプリです。画面をほとんど出さず、タスクトレイに常駐します。パッドのキーの大半は VIA のままにして、このアプリは VIA ではできないことと、VIA では不自然になることだけを受け持ちます。
 
-> **いまの状態: MVP を作る段階（M3）**。最初は骨組みです。タスクトレイに常駐し、パッドのキー（F13〜F24）が届いたことを「直近の入力」の画面で見られます。設定ファイルを保存すると、すぐ反映されます。キーで Claude や Copilot を操作する部分は、これから順に足します（[設計 01 の 11 章](docs/design/01-architecture.md#11-作る順m3-の案)）。最初に作る範囲（MVP）は [docs/requirements/01-use-cases.md](docs/requirements/01-use-cases.md)、PC での確かめ方は [docs/checks/pc-checklist.md](docs/checks/pc-checklist.md) にあります。
+> **いまの状態: MVP を作る段階（M3）**。最初は骨組みです。タスクトレイに常駐し、パッドのキー（F13〜F24）が届いたことを「直近の入力」の画面で見られます。設定ファイルを保存すると、すぐ反映されます。いま使えるのは、アプリを前に出す、入力欄へ移る、ノブで推論の段を変える、決まり文句を入れる、です。承認と状態の表示は、これから足します（[設計 01 の 11 章](docs/design/01-architecture.md#11-作る順m3-の案)）。最初に作る範囲（MVP）は [docs/requirements/01-use-cases.md](docs/requirements/01-use-cases.md)、PC での確かめ方は [docs/checks/pc-checklist.md](docs/checks/pc-checklist.md) にあります。
 
 ## どんなふうに使うか（ゴールの姿）
 

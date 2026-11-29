@@ -40,6 +40,48 @@ internal static class InputSender
         return Send([.. inputs]);
     }
 
+    const int VK_RETURN = 0x0D;
+
+    /// <summary>
+    /// Type a text as Unicode characters, so the keyboard layout does not matter (D-027). A line break is sent
+    /// as Shift+Enter, because Enter alone sends the message in Claude and Copilot. Returns false when Windows blocked it.
+    /// </summary>
+    public static bool TypeText(string text)
+    {
+        var batch = new List<NativeMethods.INPUT>();
+        bool ok = true;
+        void Flush()
+        {
+            if (batch.Count == 0) return;
+            ok &= Send([.. batch]);
+            batch.Clear();
+            Thread.Sleep(5); // let the app take the characters in small groups
+        }
+        foreach (char c in text.ReplaceLineEndings("\n"))
+        {
+            if (c == '\n')
+            {
+                Flush();
+                ok &= Send([Key(VK_SHIFT, 0), Key(VK_RETURN, 0), Key(VK_RETURN, NativeMethods.KEYEVENTF_KEYUP), Key(VK_SHIFT, NativeMethods.KEYEVENTF_KEYUP)]);
+                continue;
+            }
+            batch.Add(Unicode(c, 0));
+            batch.Add(Unicode(c, NativeMethods.KEYEVENTF_KEYUP));
+            if (batch.Count >= 64) Flush();
+        }
+        Flush();
+        return ok;
+    }
+
+    /// <summary>Press Enter once (to send what was typed).</summary>
+    public static bool Enter() => Tap(VK_RETURN);
+
+    static NativeMethods.INPUT Unicode(char c, uint flags) => new()
+    {
+        type = NativeMethods.INPUT_KEYBOARD,
+        u = new NativeMethods.InputUnion { ki = new NativeMethods.KEYBDINPUT { wScan = c, dwFlags = NativeMethods.KEYEVENTF_UNICODE | flags } },
+    };
+
     /// <summary>Wait until the owner has let go of Ctrl, Shift, Alt and Win. False when they are still held.</summary>
     public static bool WaitForModifiersReleased(int timeoutMs)
     {

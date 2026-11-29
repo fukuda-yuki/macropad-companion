@@ -34,7 +34,8 @@
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
       { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
       { "input": "waiting", "action": { "type": "goToWaiting" } },
-      { "input": "snippets", "action": { "type": "snippets" } }
+      // 定型文の一覧を出す。出ている間はノブ C を回して選び、押して入れる。このキーをもう一度押すと閉じる
+      { "input": "snippets", "action": { "type": "snippets", "prev": "knobC.left", "next": "knobC.right", "choose": "knobC.press" } }
     ]
   },
 
@@ -48,6 +49,8 @@
       "launch": { "appId": "Claude_pzs8sxrjxfjjc!Claude" },
       // 入力欄は、種類が Edit でクラスが ProseMirror の部品
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
+      // 送信ボタンは、入力欄が空のときは押せない。決まり文句のあとに Enter を押すかを、これで決める
+      "sendButton": { "uia": { "controlType": "Button", "name": "送信" } },
       // 音声入力は「長押しして録音」のボタンを押す
       "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
       // 推論の強さは、モデルのボタンのメニューを開き、「エフォート」の欄で選ぶ
@@ -79,6 +82,7 @@
       "launch": { "path": "%LOCALAPPDATA%\\Programs\\GitHub Copilot\\github.exe" },
       // 入力欄は「Message」という名前の Edit。見つからなくても、Copilot は打った文字を入力欄に入れる
       "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
+      "sendButton": { "uia": { "controlType": "Button", "name": "Send message" } },
       // 推論の強さは、キーで 1 段ずつ変える。段の並びはモデルで変わるので仮
       "effort": {
         "levels": ["high", "xhigh", "max"],

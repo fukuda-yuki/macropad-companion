@@ -14,6 +14,7 @@ internal sealed class TrayApp : ApplicationContext
     readonly AppController app;
     readonly Apps.ForegroundWatcher foreground = new();
     DiagnosticsWindow? diagnostics;
+    SettingsWindow? settings;
 
     public static Icon AppIcon { get; } = LoadIcon();
 
@@ -27,6 +28,7 @@ internal sealed class TrayApp : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem($"macropad-companion {AppPaths.Version}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("設定（決まり文句）", null, (_, _) => ShowSettings());
         menu.Items.Add("直近の入力を見る", null, (_, _) => ShowDiagnostics());
         menu.Items.Add("設定ファイルを開く", null, (_, _) => Open(config.ConfigPath));
         menu.Items.Add("設定を読み直す", null, (_, _) => config.Reload());
@@ -112,7 +114,18 @@ internal sealed class TrayApp : ApplicationContext
         diagnostics.Activate();
     }
 
-    static void Open(string path)
+    void ShowSettings()
+    {
+        if (settings is null || settings.IsDisposed)
+        {
+            settings = new SettingsWindow(app.Snippets);
+            settings.Show();
+        }
+        if (settings.WindowState == FormWindowState.Minimized) settings.WindowState = FormWindowState.Normal;
+        settings.Activate();
+    }
+
+    internal static void Open(string path)
     {
         try
         {
@@ -136,6 +149,7 @@ internal sealed class TrayApp : ApplicationContext
         Log.Write("exit");
         tray.Visible = false;
         diagnostics?.Close();
+        settings?.Close();
         base.ExitThreadCore();
     }
 

@@ -6,6 +6,7 @@ using MacropadCompanion.Core.Config;
 using MacropadCompanion.Core.Diagnostics;
 using MacropadCompanion.Core.Effort;
 using MacropadCompanion.Core.Input;
+using MacropadCompanion.Core.Snippets;
 using MacropadCompanion.Input;
 using MacropadCompanion.Logging;
 
@@ -14,7 +15,7 @@ namespace MacropadCompanion;
 /// <summary>
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
-/// Built so far: bringToFront (#49), focusInput (#50), effort (#51). The other action types come in later issues.
+/// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52). The other action types come in later issues.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -34,12 +35,18 @@ internal sealed class AppController : IDisposable
     readonly StateStore state;
     readonly UI.Overlay overlay = new();
 
+    readonly SnippetPicker picker = new();
+    readonly System.Windows.Forms.Timer pickerTimer = new();
+    (SnippetsAction Action, IntPtr Window, Profile? Profile)? pickerTarget;
+
     public AppController(ConfigService configService, Action<Action> post)
     {
         state = new StateStore(AppPaths.SettingsFolder);
         state.Load();
         foreach ((string profile, string level) in state.Effort) effort.Restore(profile, level);
         effortTimer.Tick += (_, _) => OnEffortTimer();
+        pickerTimer.Tick += (_, _) => OnPickerTimer();
+        Snippets = new SnippetStore(AppPaths.SettingsFolder);
         Config = configService;
         this.post = post;
         runner = new ActionRunner(post);
@@ -49,6 +56,9 @@ internal sealed class AppController : IDisposable
     }
 
     public ConfigService Config { get; }
+
+    /// <summary>The snippets (app-settings.json), shared with the settings window.</summary>
+    public SnippetStore Snippets { get; }
 
     public RecentInputs Recent { get; } = new();
 
@@ -125,6 +135,8 @@ internal sealed class AppController : IDisposable
                     ("source", r.Source), ("action", r.Action?.Type), ("result", logResult), ("ms", ms));
             }
 
+            if (picker.IsOpen && pickerTarget is { } pt && OnPickerInput(e.Input, r.Action?.Details is SnippetsAction, pt, Record)) continue;
+
             switch (r.Source)
             {
                 case BindingOrigin.None: Record("割り当てなし", "no-binding"); continue;
@@ -146,6 +158,9 @@ internal sealed class AppController : IDisposable
                     break;
                 case EffortAction ea:
                     OnEffort(r.Profile, ea, Record);
+                    break;
+                case SnippetsAction sa:
+                    OnSnippets(sa, r.Profile, Record);
                     break;
                 case null when r.Action.Type == "focusInput":
                     if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、入力欄がわかりません", "no-profile"); break; }
@@ -242,6 +257,91 @@ internal sealed class AppController : IDisposable
             });
     }
 
+    /// <summary>The snippets key (F24): open the list, or close it when it is open (U12; requirement 01, chapter 4).</summary>
+    void OnSnippets(SnippetsAction action, Profile? profile, Action<string, string, long?> record)
+    {
+        if (picker.IsOpen)
+        {
+            ClosePicker();
+            record("決まり文句の一覧を閉じました", "snippets-close", null);
+            return;
+        }
+        IReadOnlyList<ConfigMessage> problems = Snippets.Load();
+        if (problems.Count > 0)
+            Notice?.Invoke("決まり文句のファイルに誤りがあります。前の決まり文句を使います。" + Environment.NewLine + string.Join(Environment.NewLine, problems.Take(2)), true);
+        IntPtr window = WindowFinder.ForegroundRoot();
+        long now = Environment.TickCount64;
+        if (!picker.Toggle(Snippets.Current.Snippets, now))
+        {
+            overlay.ShowText("決まり文句がありません。タスクトレイのメニューの「設定」で足せます", window, 3000);
+            record("決まり文句がありません", "snippets-empty", null);
+            return;
+        }
+        pickerTarget = (action, window, profile);
+        overlay.ShowText(picker.Render(), window, null);
+        SchedulePicker();
+        record("決まり文句の一覧を出しました", "snippets-open", null);
+    }
+
+    /// <summary>
+    /// A key while the list is open. The knob moves and chooses; the snippets key goes on to close the list.
+    /// Any other key closes the list and then does its own work. Returns true when the key was used here.
+    /// </summary>
+    bool OnPickerInput(string input, bool isSnippetsKey, (SnippetsAction Action, IntPtr Window, Profile? Profile) target, Action<string, string, long?> record)
+    {
+        long now = Environment.TickCount64;
+        SnippetsAction a = target.Action;
+        if (input == a.Prev || input == a.Next)
+        {
+            picker.Move(input == a.Prev ? -1 : 1, now);
+            overlay.ShowText(picker.Render(), target.Window, null);
+            SchedulePicker();
+            record($"決まり文句: {picker.Current?.Name} を選んでいます", "snippets-move", null);
+            return true;
+        }
+        if (input == a.Choose)
+        {
+            Snippet? chosen = picker.Choose();
+            ClosePicker();
+            if (chosen is null) return true;
+            runner.Enqueue("snippets",
+                () => SnippetTyper.Type(target.Window, target.Profile, chosen),
+                (outcome, ms) =>
+                {
+                    record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                    if (outcome.Ok) overlay.ShowText(outcome.Message, target.Window, 1500);
+                    else Notice?.Invoke(outcome.Message, true);
+                });
+            return true;
+        }
+        // Not a key of the list. The snippets key itself closes the list through its binding.
+        if (!isSnippetsKey) ClosePicker();
+        return false;
+    }
+
+    void SchedulePicker()
+    {
+        pickerTimer.Stop();
+        if (picker.CloseAtMs is not long at) return;
+        pickerTimer.Interval = (int)Math.Clamp(at - Environment.TickCount64, 1, int.MaxValue);
+        pickerTimer.Start();
+    }
+
+    void OnPickerTimer()
+    {
+        pickerTimer.Stop();
+        if (picker.Tick(Environment.TickCount64)) ClosePicker();
+        else SchedulePicker();
+    }
+
+    void ClosePicker()
+    {
+        picker.Close();
+        pickerTarget = null;
+        pickerTimer.Stop();
+        overlay.Hide();
+    }
+
     /// <summary>Raise <see cref="Notice"/> from any thread.</summary>
     void Notify(string text, bool failure) => post(() => Notice?.Invoke(text, failure));
 
@@ -251,6 +351,7 @@ internal sealed class AppController : IDisposable
         hotkeys.Dispose();
         runner.Dispose();
         effortTimer.Dispose();
+        pickerTimer.Dispose();
         state.Dispose();
         overlay.Dispose();
     }
