@@ -70,10 +70,12 @@
 - 外部と通信しない。待ち受けは 127.0.0.1 だけで、トークンで確認する。
 - 単一 exe。パッカーや難読化を使わない。バージョン情報とアイコンを入れる。
 - 配布前に Windows Defender のスキャンと、会社の PC での実行を確かめる。止められたら Microsoft に誤検知の報告を出す。署名が要るなら相談する。
+- → #14 で、それぞれの約束の確かめ方（自動テスト、コードの点検、PC での確認）を決めた（[要件 06](../requirements/06-non-functional.md)）。
 
 ## まだ確かめていないこと
 
 - 実際の exe の大きさ（M2 でビルドして測る）
+- → #15 で、クラウドの Linux でもこの形の exe（.NET 10 の WinForms、exe 1 つ）をビルドできることを確かめた。試しの exe は約 200 KB だった（実機、[要件 07 の 7 章](../requirements/07-build-and-release.md#7-クラウドの-linux-で作るとき)）。Windows で動くかは M2 で確かめる
 - Defender と SkySea がこの exe をどう扱うか。このセッションでは `Get-MpComputerStatus` と WMI がアクセス拒否で読めなかった（実機）
 - SkySea のアプリ制御の有無と、未署名の exe を実行してよいかの社内ルール
 - `RegisterHotKey` で F13〜F24 がパッドから届くか（[#6](https://github.com/fukuda-yuki/macropad-companion/issues/6)）

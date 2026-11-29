@@ -3,7 +3,7 @@
 | 場所 | 中身 |
 |---|---|
 | [research/](research/) | 調査のメモ。調査の Issue 1 つにつき 1 ファイル（例: `research/02-similar-tools.md`）。出発点は [00-starting-point.md](research/00-starting-point.md) |
-| `requirements/` | 要件定義。ユースケース、機能ごとの仕様、非機能要件。要件定義の Issue で作る |
+| [requirements/](requirements/) | 要件定義。ユースケース、機能ごとの仕様、非機能要件。要件定義の Issue で作る。最初は [02-config.md](requirements/02-config.md)（設定ファイル） |
 | [DECISIONS.md](DECISIONS.md) | 決めたことの記録。何を選び、なぜそうしたか |
 | [GLOSSARY.md](GLOSSARY.md) | 用語集。要件や設定で使う言葉をそろえる |
 
