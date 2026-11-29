@@ -55,30 +55,33 @@ public sealed class EffortDriverTests
     [TestMethod]
     public void PicksTheLevelInTheMenuAndReadsItBack()
     {
+        // Like Claude: a model button whose name ends with the level; it opens a list of radio buttons in the window.
+        // (A ComboBox does not work as a fake: a choice made while its list is open is undone when the list closes.)
+        string[] labels = ["低", "中 おすすめ", "高", "超高", "最大 3.5×以上の使用量"];
         using var target = new Target(form =>
         {
-            var combo = new ComboBox { Left = 10, Top = 10, Width = 200, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "モデル：Test 高" };
-            combo.Items.AddRange(["低", "中 おすすめ", "高", "超高", "最大 3.5×以上の使用量"]);
-            combo.SelectedIndex = 2;
-            // Like Claude's model button, the name shows the level. UI Automation may select without a change event, so poll.
-            var poll = new System.Windows.Forms.Timer { Interval = 50 };
-            poll.Tick += (_, _) => combo.AccessibleName = "モデル：Test " + ((string)combo.Items[Math.Max(0, combo.SelectedIndex)]!).Split(' ')[0];
-            poll.Start();
-            form.Controls.Add(combo);
+            var button = new Button { Left = 10, Top = 10, Width = 200, Text = "model", AccessibleName = "モデル：Test 高" };
+            var panel = new Panel { Left = 10, Top = 40, Width = 460, Height = 120, Visible = false };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                var radio = new RadioButton { Left = 0, Top = i * 22, Width = 300, Text = labels[i], AccessibleName = labels[i], Checked = i == 2 };
+                radio.CheckedChanged += (_, _) => { if (radio.Checked) button.AccessibleName = "モデル：Test " + radio.Text.Split(' ')[0]; };
+                panel.Controls.Add(radio);
+            }
+            button.Click += (_, _) => panel.Visible = true;
+            form.Controls.Add(button);
+            form.Controls.Add(panel);
         });
-        var config = new EffortConfig(Levels, Names, EffortEnds.Stop, 300,
-            new EffortMenuApply(new UiaQuery("ComboBox", null, [], ["モデル："], []), null, "ListItem"),
-            new UiaQuery("ComboBox", null, [], ["モデル："], []));
+        var model = new UiaQuery("Button", null, [], ["モデル："], []);
+        var config = new EffortConfig(Levels, Names, EffortEnds.Stop, 300, new EffortMenuApply(model, null, "RadioButton"), model);
 
         Assert.AreEqual("high", EffortDriver.Read(target.Handle, config));
         // The stepper believed "medium"; the menu shows "high", so +1 goes to xhigh.
         EffortOutcome o = EffortDriver.Apply(target.Handle, Profile(config), config, new EffortRequest("test", "medium", 1, null));
         Assert.IsNull(o.Problem, o.Problem);
         Assert.AreEqual("xhigh", o.Level);
-        string selected = target.Get(f => (string)((ComboBox)f.Controls[0]).SelectedItem!);
-        string shown = target.Get(f => ((ComboBox)f.Controls[0]).AccessibleName!);
-        Assert.AreEqual("超高", selected);
-        Assert.IsTrue(o.Confirmed, $"shown by the form: {shown}; read by UI Automation: {EffortDriver.Read(target.Handle, config)}");
+        Assert.AreEqual("モデル：Test 超高", target.Get(f => f.Controls[0].AccessibleName));
+        Assert.IsTrue(o.Confirmed);
     }
 
     [TestMethod]
