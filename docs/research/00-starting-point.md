@@ -19,20 +19,20 @@
 |---|---|---|
 | 配置 | 4×4 の 16 キーと、ノブ 3 つ（左上の小ノブ A、右上の小ノブ B、右下の大ノブ C）。ノブは押し込める | 実機 |
 | VIA | 4 レイヤー、マクロ 16 個。マクロの中で待ち時間（`{150}` など）が使える | 実機 |
-| USB ID | VID `0xD010` / PID `0x1601`。QMK の `doio/kb16/rev2`（keyboard_name `KB16-01`）と一致する | 実機、[QMK info.json](https://cgit.krebsco.de/qmk_firmware/tree/keyboards/doio/kb16/rev2/info.json) |
+| USB ID | VID `0xD010` / PID `0x1601`。QMK の `doio/kb16/rev2`（keyboard_name `KB16-01`）と一致する。→ #6 で調べたところ、この ID は rev1 と共通の設定にあり、ID だけでは版を見分けられません（[06 の 1 章](06-pad-and-pc.md#1-パッドの中身)） | 実機、[QMK info.json](https://cgit.krebsco.de/qmk_firmware/tree/keyboards/doio/kb16/rev2/info.json) |
 | 中身 | MCU は STM32F103 系（readme では APM32F103CBT6）。キーごとの RGB（rgb_matrix、WS2812）、エンコーダー 3 つ、OLED 画面 | [QMK readme](https://cgit.krebsco.de/qmk_firmware/plain/keyboards/doio/kb16/rev2/readme.md) |
 | マトリクス | 4 行 × 5 列。ノブの押し込みは 4 番（A）、9 番（B）、14 番（C） | 実機（VIA の layout ファイル） |
-| PC から操作できること | VIA の照明の設定（色・明るさ）を PC から変えられるか、OLED に何が出せるか、Raw HID で何ができるか | 未確認 |
+| PC から操作できること | VIA の照明の設定（色・明るさ）を PC から変えられるか、OLED に何が出せるか、Raw HID で何ができるか。→ #6 で調べ、パッド全体の照明は変えられる見込み、OLED とキーごとの色は今のファームウェアでは変えられない、とわかりました（[06 の 3 章](06-pad-and-pc.md#3-pc-からパッドへ)） | 未確認 |
 
 ## 2. VIA だけでやってみてわかった限界
 
 キー配置 v1.4（2026-11-29 に書き込み済み）を作る中でぶつかったことです。
 
 - **推論の強さを 1 段ずつ変えられない。** Claude Desktop には 1 段ずつ上げ下げするキーがなく、要望が出ている段階です（[anthropics/claude-code#111160](https://github.com/anthropics/claude-code/issues/111160)）。v1.2 の「メニューを開いて矢印で選ぶ」マクロは失敗して画面がちらつき、v1.3 の Ctrl+Shift+E は手元の PC でメニューが開きませんでした。いまはノブ C を左に回すと `/effort low`、右に回すと `/effort max`、押すと `/effort high` を打って送っています（実機）。
-- **1 回押すだけでは「切り替え」と「前面化」を両方できない。** VIA の 1 キーではレイヤー切り替え（`TO(n)`）とアプリの前面化（Win+数字）のどちらかしかできないので、2 回押しで代用しています。Win+数字はタスクバーの並び順に左右され、すでに前にあるアプリは最小化されます（実機、公式）。
-- **入力欄へ確実に戻れない。** Claude Desktop には入力欄へ移るキーがありません（公式の一覧にない）。Ctrl+Tab を 2 回押して元のセッションに戻ると入力欄にカーソルが戻る作り（[#107231](https://github.com/anthropics/claude-code/issues/107231)、[#90743](https://github.com/anthropics/claude-code/issues/90743)）を使っていますが、セッションが 2 つ以上あるときしか効きません。送信したあとはフォーカスが停止ボタンへ移り、次の Enter で応答が止まります（[#84912](https://github.com/anthropics/claude-code/issues/84912)、not planned）。
+- **1 回押すだけでは「切り替え」と「前面化」を両方できない。** VIA の 1 キーではレイヤー切り替え（`TO(n)`）とアプリの前面化（Win+数字）のどちらかしかできないので、2 回押しで代用しています。Win+数字はタスクバーの並び順に左右され、すでに前にあるアプリは最小化されます（実機、公式）。→ #7 で調べ、常駐アプリならパッドのキーを受けた直後に前に出せる見込みです（[07 の 2 章](07-windows-automation.md#2-アプリを前に出す)）。
+- **入力欄へ確実に戻れない。** Claude Desktop には入力欄へ移るキーがありません（公式の一覧にない）。Ctrl+Tab を 2 回押して元のセッションに戻ると入力欄にカーソルが戻る作り（[#107231](https://github.com/anthropics/claude-code/issues/107231)、[#90743](https://github.com/anthropics/claude-code/issues/90743)）を使っていますが、セッションが 2 つ以上あるときしか効きません。送信したあとはフォーカスが停止ボタンへ移り、次の Enter で応答が止まります（[#84912](https://github.com/anthropics/claude-code/issues/84912)、not planned）。→ #7 で、UI Automation で入力欄にカーソルを移す方式を第一の手段にしました。PC での確認が要ります（[07 の 1 章](07-windows-automation.md#1-4-つの操作の方式)）。
 - **Copilot App の推論キーは条件付き。** Ctrl+Shift+8 / 9 は入力欄にカーソルがあるときだけ効きます。変えるたびにモデルへのつなぎ直しが入り、速く回すと画面下の表示と実際の値がずれました。実際の値は会話の欄に出る「Reasoning effort changed …」の記録でわかります（実機）。
-- **文字を打つマクロは IME に弱い。** 日本語 IME がオンだと崩れるので、先頭で `{KC_HANJ}` を送って IME を切り、JIS 配列でも崩れない文字だけを使っています（実機）。
+- **文字を打つマクロは IME に弱い。** 日本語 IME がオンだと崩れるので、先頭で `{KC_HANJ}` を送って IME を切り、JIS 配列でも崩れない文字だけを使っています（実機）。→ #7 で、IME に左右されにくい送り方（Unicode の文字として送る）を第一の手段にしました。PC での確認が要ります（[07 の 4.2](07-windows-automation.md#42-日本語-ime)）。
 - **状態がわからない。** パッドは PC から情報を受け取れないので、考え中・許可待ち・完了を手元で知る方法がありません。
 
 ## 3. Claude Desktop（Code タブ）
@@ -80,7 +80,7 @@
 ### 3.5 UI Automation
 
 - [Claude-Dictate-Hotkey](https://github.com/AweGuider/Claude-Dictate-Hotkey)（AutoHotkey v2、Windows 用）は、UI Automation で Claude Desktop の Dictate ボタンを名前で探して押しています。画面の座標はクリックしていません。Windows の Claude Desktop は UI Automation で要素をたどれる見込みが高いです（報告）。
-- ただし、この方法は英語の UI 前提で、UI が変わると壊れます。このツールは、ボタンが見つからないときは音を鳴らして止まる作りです（報告）。
+- ただし、この方法は英語の UI 前提で、UI が変わると壊れます。このツールは、ボタンが見つからないときは音を鳴らして止まる作りです（報告）。→ #7 で、.NET の UI Automation で Claude Desktop の中まで見えるかを、M2 の最初に PC で確かめることにしました（[07 の 5 章](07-windows-automation.md#5-ui-automation)）。
 
 ### 3.6 Claude Desktop Buddy（BLE）
 
