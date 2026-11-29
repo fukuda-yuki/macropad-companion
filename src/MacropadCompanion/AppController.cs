@@ -7,6 +7,8 @@ using MacropadCompanion.Core.Diagnostics;
 using MacropadCompanion.Core.Effort;
 using MacropadCompanion.Core.Input;
 using MacropadCompanion.Core.Snippets;
+using MacropadCompanion.Core.Status;
+using MacropadCompanion.Hooks;
 using MacropadCompanion.Input;
 using MacropadCompanion.Logging;
 
@@ -15,7 +17,8 @@ namespace MacropadCompanion;
 /// <summary>
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
-/// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), dictation (#55). The other action types come in later issues.
+/// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), dictation (#55),
+/// the status from the hooks and goToWaiting (#53). The other action types come in later issues.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -39,6 +42,12 @@ internal sealed class AppController : IDisposable
     readonly System.Windows.Forms.Timer pickerTimer = new();
     (SnippetsAction Action, IntPtr Window, Profile? Profile)? pickerTarget;
 
+    readonly string hookToken = SecretStore.LoadOrCreate(AppPaths.SettingsFolder);
+    HookServer? hooks;
+    readonly System.Windows.Forms.Timer statusTimer = new() { Interval = 1000 };
+    (string App, long SinceMs)? frontApp;
+    long lastStatusTickMs;
+
     public AppController(ConfigService configService, Action<Action> post)
     {
         state = new StateStore(AppPaths.SettingsFolder);
@@ -47,6 +56,8 @@ internal sealed class AppController : IDisposable
         effortTimer.Tick += (_, _) => OnEffortTimer();
         pickerTimer.Tick += (_, _) => OnPickerTimer();
         Snippets = new SnippetStore(AppPaths.SettingsFolder);
+        statusTimer.Tick += (_, _) => OnStatusTimer();
+        statusTimer.Start();
         Config = configService;
         this.post = post;
         runner = new ActionRunner(post);
@@ -74,6 +85,15 @@ internal sealed class AppController : IDisposable
     /// <summary>Something the owner should see now (a balloon): the text, and true when it is a failure.</summary>
     public event Action<string, bool>? Notice;
 
+    /// <summary>The state of each Claude session, from the hooks (requirement 05).</summary>
+    public AgentStatus Status { get; } = new();
+
+    /// <summary>The status changed: redraw the tray icon and its menu.</summary>
+    public event Action? StatusChanged;
+
+    /// <summary>A session needs the owner, finished or stopped, and its app is not in front.</summary>
+    public event Action<StatusNotice>? StatusNoticed;
+
     /// <summary>The settings in use, or null.</summary>
     public AppConfig? Current => config;
 
@@ -83,6 +103,8 @@ internal sealed class AppController : IDisposable
         config = result.Config;
         detector = new PressDetector(config, repeat);
         pressTimer.Stop();
+
+        StartHooks(config.Options.HooksPort);
 
         keysOfInputs.Clear();
         foreach ((string input, KeyChord key) in config.Pad.Inputs) keysOfInputs[input] = key;
@@ -161,6 +183,9 @@ internal sealed class AppController : IDisposable
                     break;
                 case SnippetsAction sa:
                     OnSnippets(sa, r.Profile, Record);
+                    break;
+                case null when r.Action.Type == "goToWaiting":
+                    GoToWaiting(text => Record(text, "goToWaiting", null));
                     break;
                 case null when r.Action.Type == "dictation":
                     if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、録音のボタンがわかりません", "no-profile"); break; }
@@ -355,6 +380,92 @@ internal sealed class AppController : IDisposable
         overlay.Hide();
     }
 
+    void StartHooks(int port)
+    {
+        if (hooks?.Port == port) return;
+        hooks?.Dispose();
+        hooks = new HookServer(port, hookToken, post);
+        hooks.Received += OnHookEvent;
+        if (hooks.Start() is string problem)
+        {
+            hooks.Dispose();
+            hooks = null;
+            Notice?.Invoke(problem, true);
+        }
+    }
+
+    void OnHookEvent(HookEvent e)
+    {
+        long now = Environment.TickCount64;
+        StatusNotice? notice = Status.OnEvent(e, now);
+        AgentState after = Status.Sessions.FirstOrDefault(s => s.App == e.App && s.SessionId == e.SessionId)?.State ?? AgentState.Idle;
+        Recent.Add(new InputRecord(DateTimeOffset.Now, "（Claude の知らせ）", e.EventName, PressKind.Press, null, null, "status", after.ToJapanese()));
+        Log.Write("status", ("app", e.App), ("event", e.EventName), ("state", after), ("top", Status.Top));
+        StatusChanged?.Invoke();
+        // No notice while that app is in front: the owner sees it (requirement 05, chapter 3.4).
+        if (notice is not null && AppInFront() != notice.Session.App) StatusNoticed?.Invoke(notice);
+    }
+
+    /// <summary>The app name of the foreground app ("Claude"), from the profile that matches it.</summary>
+    string? AppInFront()
+    {
+        if (config is null) return null;
+        Profile? p = BindingResolver.FindProfile(config, Foreground.ProcessName());
+        if (p is null) return null;
+        return Status.Sessions.Select(s => s.App).FirstOrDefault(a => a.Equals(p.Id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Every second: an app in front for 2 seconds counts as seen; every minute, stale sessions go idle.</summary>
+    void OnStatusTimer()
+    {
+        long now = Environment.TickCount64;
+        bool changed = false;
+        string? app = AppInFront();
+        if (app is null) frontApp = null;
+        else if (frontApp?.App != app) frontApp = (app, now);
+        else if (now - frontApp.Value.SinceMs >= 2000) changed |= Status.OnAppSeen(app, now);
+        if (now - lastStatusTickMs >= 60_000)
+        {
+            lastStatusTickMs = now;
+            changed |= Status.Tick(now);
+        }
+        if (changed) StatusChanged?.Invoke();
+    }
+
+    /// <summary>F22 (U9): bring the app of the session that has waited longest to the front.</summary>
+    void GoToWaiting(Action<string> record)
+    {
+        SessionView? waiting = Status.Sessions
+            .Where(s => s.State is AgentState.NeedsPermission or AgentState.NeedsInput)
+            .OrderBy(s => s.SinceMs).FirstOrDefault();
+        if (waiting is null)
+        {
+            overlay.ShowText("待っているセッションはありません", WindowFinder.ForegroundRoot(), 1500);
+            record("待っているセッションはありません");
+            return;
+        }
+        BringAppToFront(waiting.App);
+        record($"{waiting.App}（{waiting.Name}）を前に出します");
+    }
+
+    /// <summary>The token and port for the hooks in Claude's settings.json.</summary>
+    public (int Port, string Token) HookAddress => (config?.Options.HooksPort ?? ConfigOptions.Default.HooksPort, hookToken);
+
+    /// <summary>Bring the app of a session to the front, with the profile whose id is the app's name.</summary>
+    public void BringAppToFront(string app)
+    {
+        Profile? profile = config?.Profiles.FirstOrDefault(p => p.Id.Equals(app, StringComparison.OrdinalIgnoreCase));
+        if (profile is null)
+        {
+            Notice?.Invoke($"設定に「{app.ToLowerInvariant()}」のプロファイルがないので、{app} を前に出せません", true);
+            return;
+        }
+        var action = new BringToFrontAction(profile.Id, false, WhenFront.Nothing);
+        runner.Enqueue("goToWaiting",
+            () => WindowActivator.BringToFront(profile, action, text => Notify(text, false)),
+            (outcome, ms) => { if (!outcome.Ok) Notice?.Invoke(outcome.Message, true); });
+    }
+
     /// <summary>Raise <see cref="Notice"/> from any thread.</summary>
     void Notify(string text, bool failure) => post(() => Notice?.Invoke(text, failure));
 
@@ -365,6 +476,8 @@ internal sealed class AppController : IDisposable
         runner.Dispose();
         effortTimer.Dispose();
         pickerTimer.Dispose();
+        statusTimer.Dispose();
+        hooks?.Dispose();
         state.Dispose();
         overlay.Dispose();
     }

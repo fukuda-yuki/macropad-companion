@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MacropadCompanion.Config;
 using MacropadCompanion.Core.Config;
+using MacropadCompanion.Core.Status;
 using MacropadCompanion.Logging;
 
 namespace MacropadCompanion.UI;
@@ -15,6 +16,9 @@ internal sealed class TrayApp : ApplicationContext
     readonly Apps.ForegroundWatcher foreground = new();
     DiagnosticsWindow? diagnostics;
     SettingsWindow? settings;
+    readonly ToolStripSeparator sessionsEnd = new();
+    readonly List<ToolStripItem> sessionItems = [];
+    string? balloonApp; // the app of the status balloon shown last, opened by a click
 
     public static Icon AppIcon { get; } = LoadIcon();
 
@@ -28,7 +32,15 @@ internal sealed class TrayApp : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem($"macropad-companion {AppPaths.Version}") { Enabled = false });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(sessionsEnd);
+        menu.Opening += (_, _) => FillSessions(menu);
         menu.Items.Add("設定（決まり文句）", null, (_, _) => ShowSettings());
+        var hooksItem = new ToolStripMenuItem("Claude の知らせを受け取る（hooks を入れる）");
+        hooksItem.Click += (_, _) => ToggleHooks();
+        menu.Opening += (_, _) => hooksItem.Text = Hooks.ClaudeHooksFile.IsInstalled()
+            ? "Claude の知らせを止める（hooks を外す）"
+            : "Claude の知らせを受け取る（hooks を入れる）";
+        menu.Items.Add(hooksItem);
         menu.Items.Add("直近の入力を見る", null, (_, _) => ShowDiagnostics());
         menu.Items.Add("設定ファイルを開く", null, (_, _) => Open(config.ConfigPath));
         menu.Items.Add("設定を読み直す", null, (_, _) => config.Reload());
@@ -45,12 +57,22 @@ internal sealed class TrayApp : ApplicationContext
             Visible = true,
         };
         tray.DoubleClick += (_, _) => ShowDiagnostics();
-        tray.BalloonTipClicked += (_, _) => ShowDiagnostics();
+        tray.BalloonTipClicked += (_, _) =>
+        {
+            if (balloonApp is not null) app.BringAppToFront(balloonApp);
+            else ShowDiagnostics();
+        };
 
         bool first = true;
         config.Loaded += (result, _) => { Notify(result, first); first = false; };
         app.HotkeysChanged += NotifyHotkeys;
         app.Notice += (text, failure) => Balloon(failure ? "うまくいきませんでした" : "macropad-companion", text, failure ? ToolTipIcon.Warning : ToolTipIcon.Info);
+        app.StatusChanged += ShowStatus;
+        app.StatusNoticed += notice =>
+        {
+            Balloon(notice.Session.App, notice.Text, notice.Session.State == Core.Status.AgentState.Error ? ToolTipIcon.Warning : ToolTipIcon.Info);
+            balloonApp = notice.Session.App;
+        };
         foreground.Changed += _ => ShowProfile();
         config.Loaded += (_, _) => ShowProfile();
         foreground.Check();
@@ -86,7 +108,58 @@ internal sealed class TrayApp : ApplicationContext
         string? process = foreground.Current;
         Profile? p = c is null ? null : Core.Bindings.BindingResolver.FindProfile(c, process);
         string text = $"macropad-companion: {(p is null ? "共通の割り当てだけ" : p.Name)}";
+        if (app.Status.Top != Core.Status.AgentState.Idle) text += $"{Environment.NewLine}{app.Status.Summary}";
         tray.Text = text.Length > 120 ? text[..120] : text;
+    }
+
+    /// <summary>
+    /// Put the app's hooks into Claude's settings.json, or take them out, after the owner says yes
+    /// (a change on the owner's PC; research 05, chapter 4.3).
+    /// </summary>
+    void ToggleHooks()
+    {
+        bool installed = Hooks.ClaudeHooksFile.IsInstalled();
+        string path = Hooks.ClaudeHooksFile.SettingsPath;
+        string question = installed
+            ? $"Claude Code の設定（{path}）から、この常駐アプリの hooks を外します。ほかの hooks と設定はそのままです。外しますか。"
+            : $"Claude Code の設定（{path}）に、この常駐アプリへ知らせを送る hooks を足します。" + Environment.NewLine +
+              "ほかの hooks と設定はそのままです。変える前のファイルは settings.json.macropad-companion.bak に残します。" + Environment.NewLine +
+              "許可の答えはまだ返しません（画面のカードで答えます）。足しますか。";
+        if (MessageBox.Show(question, "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        (int port, string token) = app.HookAddress;
+        string? problem = installed ? Hooks.ClaudeHooksFile.Uninstall() : Hooks.ClaudeHooksFile.Install(port, token);
+        if (problem is not null) Balloon("うまくいきませんでした", problem, ToolTipIcon.Warning);
+        else if (installed) Balloon("hooks を外しました", "Claude の知らせは届かなくなります。", ToolTipIcon.Info);
+        else Balloon("hooks を入れました", "これから始める Claude のセッションから知らせが届きます。届かないときは Claude を起動し直してください。", ToolTipIcon.Info);
+    }
+
+    /// <summary>The icon shows the most urgent state of all sessions (requirement 05, chapter 2.4).</summary>
+    void ShowStatus()
+    {
+        tray.Icon = StatusIcon.For(app.Status.Top, AppIcon);
+        ShowProfile();
+    }
+
+    /// <summary>One menu line per session: "Claude・my-app・許可待ち: Bash". Choosing one brings the app to the front.</summary>
+    void FillSessions(ContextMenuStrip menu)
+    {
+        foreach (ToolStripItem item in sessionItems) { menu.Items.Remove(item); item.Dispose(); }
+        sessionItems.Clear();
+        int at = menu.Items.IndexOf(sessionsEnd);
+        var sessions = app.Status.Sessions;
+        if (sessions.Count == 0)
+        {
+            sessionItems.Add(new ToolStripMenuItem("Claude のセッションの知らせはまだありません") { Enabled = false });
+        }
+        foreach (Core.Status.SessionView s in sessions.Take(10))
+        {
+            string text = $"{s.App}・{s.Name}・{s.State.ToJapanese()}{(s.Detail is null ? "" : ": " + s.Detail)}";
+            var item = new ToolStripMenuItem(text, StatusIcon.For(s.State, AppIcon).ToBitmap());
+            string appName = s.App;
+            item.Click += (_, _) => app.BringAppToFront(appName);
+            sessionItems.Add(item);
+        }
+        foreach (ToolStripItem item in sessionItems) menu.Items.Insert(at++, item);
     }
 
     static string Summary(IReadOnlyList<ConfigMessage> messages)
@@ -98,6 +171,7 @@ internal sealed class TrayApp : ApplicationContext
 
     void Balloon(string title, string text, ToolTipIcon icon)
     {
+        balloonApp = null;
         // Windows shows at most about 255 characters.
         if (text.Length > 250) text = text[..247] + "…";
         tray.ShowBalloonTip(5000, title, text, icon);
