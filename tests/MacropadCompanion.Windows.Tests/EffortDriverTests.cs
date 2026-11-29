@@ -75,8 +75,10 @@ public sealed class EffortDriverTests
         EffortOutcome o = EffortDriver.Apply(target.Handle, Profile(config), config, new EffortRequest("test", "medium", 1, null));
         Assert.IsNull(o.Problem, o.Problem);
         Assert.AreEqual("xhigh", o.Level);
-        Assert.IsTrue(o.Confirmed);
-        Assert.AreEqual("超高", target.Get(f => ((string)((ComboBox)f.Controls[0]).SelectedItem!)));
+        string selected = target.Get(f => (string)((ComboBox)f.Controls[0]).SelectedItem!);
+        string shown = target.Get(f => ((ComboBox)f.Controls[0]).AccessibleName!);
+        Assert.AreEqual("超高", selected);
+        Assert.IsTrue(o.Confirmed, $"shown by the form: {shown}; read by UI Automation: {EffortDriver.Read(target.Handle, config)}");
     }
 
     [TestMethod]
