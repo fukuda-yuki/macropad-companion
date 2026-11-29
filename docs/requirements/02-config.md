@@ -100,7 +100,7 @@
 
 ## 7. サンプル
 
-#6 の調査の 5 章の割り当て案を、この形で書いたものです。`<…>` は、#3、#4 で確かめてから埋めます。`effort` は[要件 04 の 7 章](04-effort-stepping.md#7-設定の書き方)、`status` は[要件 05 の 7 章](05-status-and-approval.md#7-設定の書き方)の形です。
+#6 の調査の 5 章の割り当て案を、この形で書いたものです。`<…>` は、まだ確かめていない値です。`effort` は[要件 04 の 7 章](04-effort-stepping.md#7-設定の書き方)、`status` は[要件 05 の 7 章](05-status-and-approval.md#7-設定の書き方)の形です。
 
 ```jsonc
 {
@@ -136,9 +136,10 @@
     {
       "id": "claude",
       "name": "Claude",
-      "match": { "process": ["<#3 で確かめる>.exe"] },
-      "launch": { "path": "<#3 で確かめる>" },
-      "focusInput": { "uia": { "controlType": "Edit", "name": "<#3 で確かめる>" } },
+      "match": { "process": ["claude.exe"] },   // 調査 03 の 4.1（実機）
+      "launch": { "path": "<M2 で決める>" },      // 版ごとに置き場所が変わる（調査 03 の 4.1）
+      // 名前は画面の言語で変わり、ID は起動のたびに変わるので、種類とクラスで探す（調査 03 の 4.1）
+      "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
         "apply": {
@@ -146,7 +147,8 @@
           "open": "Ctrl+Shift+E",
           "items": "<#3 で確かめる>"   // メニューの項目の探し方
         },
-        "read": { "hooks": true, "uia": "<#3 で確かめる>" }
+        // モデルのボタンの名前「モデル：<モデル> <推論の強さ>」の最後の語を読む（調査 03 の 4.1）
+        "read": { "hooks": true, "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
       },
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
@@ -158,13 +160,15 @@
     {
       "id": "copilot",
       "name": "Copilot",
-      "match": { "process": ["<#4 で確かめる>.exe"] },
-      "launch": { "path": "<#4 で確かめる>" },
-      "focusInput": { "typeToFocus": true },  // 入力欄の外で文字を打つと入力欄に入る（00 の 4.2、実機）
+      "match": { "process": ["github.exe"] },   // 調査 04 の 4.1（実機）
+      "launch": { "path": "%LOCALAPPDATA%\\Programs\\GitHub Copilot\\github.exe" },
+      // 入力欄は「Message」という名前の Edit（調査 04 の 4.1）。見つからなければ、入力欄の外で文字を打つ（00 の 4.2）
+      "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
       "effort": {
         "levels": "<#4 で確かめる>",
         "apply": { "type": "stepKeys", "down": "Ctrl+Shift+8", "up": "Ctrl+Shift+9", "waitMs": 2000 },
-        "read": { "uia": "<#4 で確かめる>" }
+        // モデルのボタンの名前「<モデル> <推論の強さ>, model and reasoning, …」から読む（調査 04 の 4.1）
+        "read": { "uia": { "controlType": "Button", "nameContains": "model and reasoning" } }
       },
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
@@ -199,7 +203,9 @@
 ```
 
 - U5（承認）を MVP に入れるなら、`pad.inputs` に `"approve": "F20"` と `"deny": "F21"` を足し、共通の割り当て（`global`）に `{ "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } }` と、`deny` の同じ形を足す。どのアプリが前にあっても効くように、プロファイルではなく共通に置く（[要件 05 の 4.2](05-status-and-approval.md#42-キー)）。
-- Copilot の `focusInput` の `typeToFocus` は、「入力欄の外で文字を打つと入力欄に入る」性質を使うやり方の仮の名前。実際のやり方は #4 で決める。
+- `focusInput` の `fallback` の `typeToFocus` は、「入力欄の外で文字を打つと入力欄に入る」性質を使うやり方の仮の名前。
+- `className`、`namePrefix`、`nameContains` は、PC で読んだ結果（調査 03 と 04 の 4.1）に合わせて足した探し方の仮の名前。項目の名前は M2 の試作で確かめて決める。
+- 残りの `<…>`（推論のメニューの項目、Copilot の段の並び、起動のしかた）は、調査 03 の 7 章の確認と M2 で埋める。
 
 ## 8. 読み込みと、すぐ反映すること
 
@@ -251,7 +257,7 @@
 
 ## 13. ほかの Issue に回すこと
 
-- #3、#4: 7 章の `<…>` の値
+- #3、#4: 7 章の `<…>` の値。PC で読んだ分は埋めた
 - #11: プロファイルの選び方（タイトルの条件を足すか、固定のしかた）
 - #12: `effort` の書き方と、速く回したときの間引き → [要件 04](04-effort-stepping.md) で決めた
 - #13: `status` の書き方と、状態ごとの色 → [要件 05](05-status-and-approval.md) で決めた
