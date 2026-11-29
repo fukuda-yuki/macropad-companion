@@ -1,0 +1,283 @@
+using MacropadCompanion.Core.Input;
+
+namespace MacropadCompanion.Core.Config;
+
+/// <summary>
+/// Reads config.jsonc and checks it (requirement 02, chapters 4 to 9). Every problem gets a line number
+/// and a plain Japanese message. Unknown items are errors, so that typing mistakes are found.
+/// The JSON Schema is only for the editor; this reader is the real check (requirement 02, chapter 9).
+/// </summary>
+public static class ConfigReader
+{
+    public const string FileName = "config.jsonc";
+
+    static readonly string[] RootKeys = ["$schema", "version", "pad", "global", "profiles", "status", "options"];
+    static readonly string[] PadKeys = ["name", "inputs", "lighting"];
+    static readonly string[] GlobalKeys = ["bindings"];
+    static readonly string[] ProfileKeys = ["id", "name", "match", "launch", "focusInput", "dictation", "effort", "bindings"];
+    static readonly string[] ProfileSections = ["launch", "focusInput", "dictation", "effort"];
+    static readonly string[] MatchKeys = ["process"];
+    static readonly string[] BindingKeys = ["input", "on", "action"];
+    static readonly string[] OptionKeys = ["doublePressMs", "holdMs", "hooksPort"];
+
+    public static ConfigResult Read(string text)
+    {
+        var ctx = new Context();
+        JNode root;
+        try
+        {
+            root = JsonTree.Parse(text);
+        }
+        catch (JsonSyntaxError e)
+        {
+            ctx.Error(e.Line, e.Message);
+            return ctx.Result(null);
+        }
+
+        if (!ctx.Expect(root, JKind.Object, "設定の全体")) return ctx.Result(null);
+        ctx.CheckKeys(root, RootKeys, "設定の一番外側");
+
+        JNode? version = root["version"];
+        if (version is null) ctx.Error(root.Line, "「version」がありません。今の版は 1 です。");
+        else if (version.Kind != JKind.Number || version.Number != 1) ctx.Error(version.Line, "「version」は 1 にしてください。");
+
+        // Names written in pad.inputs, also those with a wrong key, so that one wrong key gives one error.
+        var declared = new HashSet<string>();
+        PadConfig? pad = ReadPad(ctx, root, declared);
+        IReadOnlyCollection<string> inputs = declared;
+
+        var global = new List<Binding>();
+        JNode? g = root["global"];
+        if (g is not null && ctx.Expect(g, JKind.Object, "「global」"))
+        {
+            ctx.CheckKeys(g, GlobalKeys, "「global」");
+            global = ReadBindings(ctx, g["bindings"], inputs, allowNullAction: false);
+        }
+
+        var profiles = new List<Profile>();
+        JNode? ps = root["profiles"];
+        if (ps is not null && ctx.Expect(ps, JKind.Array, "「profiles」"))
+        {
+            foreach (JNode p in ps.Items)
+            {
+                Profile? profile = ReadProfile(ctx, p, inputs);
+                if (profile is null) continue;
+                if (profiles.Any(x => x.Id == profile.Id))
+                    ctx.Error(p.Line, $"プロファイルの id「{profile.Id}」が 2 つあります。");
+                foreach (string proc in profile.Processes)
+                {
+                    Profile? earlier = profiles.FirstOrDefault(x => x.Matches(proc));
+                    if (earlier is not null)
+                        ctx.Warn(p.Line, $"「{proc}」は上のプロファイル「{earlier.Id}」にもあります。上のものが使われ、このプロファイルは「{proc}」では使われません。");
+                }
+                profiles.Add(profile);
+            }
+        }
+
+        JNode? status = root["status"];
+        if (status is not null) ctx.Expect(status, JKind.Object, "「status」");
+
+        ConfigOptions options = ReadOptions(ctx, root["options"]);
+
+        if (ctx.HasErrors || pad is null) return ctx.Result(null);
+        return ctx.Result(new AppConfig(1, pad, global, profiles, options));
+    }
+
+    static PadConfig? ReadPad(Context ctx, JNode root, HashSet<string> declared)
+    {
+        JNode? pad = root["pad"];
+        if (pad is null) { ctx.Error(root.Line, "「pad」がありません。パッドから届くキーに名前を付けるところです。"); return null; }
+        if (!ctx.Expect(pad, JKind.Object, "「pad」")) return null;
+        ctx.CheckKeys(pad, PadKeys, "「pad」");
+
+        string? name = ctx.OptionalString(pad, "name", "「pad」の「name」");
+        JNode? lighting = pad["lighting"];
+        if (lighting is not null) ctx.Expect(lighting, JKind.Object, "「pad」の「lighting」");
+
+        var inputs = new Dictionary<string, KeyChord>();
+        JNode? inNode = pad["inputs"];
+        if (inNode is null) { ctx.Error(pad.Line, "「pad」に「inputs」がありません。例: \"inputs\": { \"focusKey\": \"F16\" }"); return null; }
+        if (!ctx.Expect(inNode, JKind.Object, "「pad」の「inputs」")) return null;
+        foreach (JProperty p in inNode.Properties)
+        {
+            declared.Add(p.Name);
+            if (p.Value.Kind != JKind.String) { ctx.Error(p.Line, $"入力「{p.Name}」のキーは文字で書いてください。例: \"F13\""); continue; }
+            KeyChord? chord = KeyChord.TryParse(p.Value.Text!, out string? err);
+            if (chord is null) { ctx.Error(p.Line, $"入力「{p.Name}」: {err}"); continue; }
+            string? same = inputs.FirstOrDefault(kv => kv.Value.Modifiers == chord.Modifiers && kv.Value.VirtualKey == chord.VirtualKey).Key;
+            if (same is not null) { ctx.Error(p.Line, $"入力「{p.Name}」と「{same}」が同じキー（{chord.Text}）です。"); continue; }
+            if (!chord.IsRecommendedPadKey)
+                ctx.Warn(p.Line, $"入力「{p.Name}」のキー「{chord.Text}」は、F13〜F24 ではありません。ふだん使うキーと重なると、そのキーが効かなくなります。");
+            inputs[p.Name] = chord;
+        }
+        return new PadConfig(name, inputs, lighting);
+    }
+
+    static Profile? ReadProfile(Context ctx, JNode p, IReadOnlyCollection<string> inputs)
+    {
+        if (!ctx.Expect(p, JKind.Object, "プロファイル")) return null;
+        ctx.CheckKeys(p, ProfileKeys, "プロファイル");
+        string? id = ctx.RequiredString(p, "id", "プロファイル");
+        string name = ctx.OptionalString(p, "name", "プロファイルの「name」") ?? id ?? "";
+
+        var processes = new List<string>();
+        JNode? match = p["match"];
+        if (match is null) ctx.Error(p.Line, $"プロファイル「{id}」に「match」がありません。例: \"match\": {{ \"process\": [\"claude.exe\"] }}");
+        else if (ctx.Expect(match, JKind.Object, "「match」"))
+        {
+            ctx.CheckKeys(match, MatchKeys, "「match」");
+            JNode? proc = match["process"];
+            if (proc is null) ctx.Error(match.Line, "「match」に「process」がありません。");
+            else if (ctx.Expect(proc, JKind.Array, "「process」"))
+            {
+                foreach (JNode item in proc.Items)
+                {
+                    if (item.Kind == JKind.String && !string.IsNullOrWhiteSpace(item.Text)) processes.Add(item.Text!);
+                    else ctx.Error(item.Line, "「process」には、実行ファイルの名前を文字で書いてください。例: \"claude.exe\"");
+                }
+                if (proc.Items.Count == 0) ctx.Error(proc.Line, "「process」が空です。");
+            }
+        }
+
+        var sections = new Dictionary<string, JNode>();
+        foreach (string key in ProfileSections)
+        {
+            JNode? s = p[key];
+            if (s is not null && ctx.Expect(s, JKind.Object, $"「{key}」")) sections[key] = s;
+        }
+
+        List<Binding> bindings = ReadBindings(ctx, p["bindings"], inputs, allowNullAction: true);
+        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line);
+    }
+
+    static List<Binding> ReadBindings(Context ctx, JNode? node, IReadOnlyCollection<string> inputs, bool allowNullAction)
+    {
+        var list = new List<Binding>();
+        if (node is null || !ctx.Expect(node, JKind.Array, "「bindings」")) return list;
+        foreach (JNode b in node.Items)
+        {
+            if (!ctx.Expect(b, JKind.Object, "割り当て")) continue;
+            ctx.CheckKeys(b, BindingKeys, "割り当て");
+            string? input = ctx.RequiredString(b, "input", "割り当て");
+            if (input is not null && !inputs.Contains(input))
+            {
+                ctx.Error(b["input"]!.Line, NameSuggester.WithHint($"入力「{input}」は「pad」の「inputs」にありません。", input, inputs));
+                input = null;
+            }
+
+            PressKind on = PressKind.Press;
+            JNode? onNode = b["on"];
+            if (onNode is not null)
+            {
+                string? o = onNode.Kind == JKind.String ? onNode.Text : null;
+                switch (o)
+                {
+                    case "press": on = PressKind.Press; break;
+                    case "double": on = PressKind.Double; break;
+                    case "hold": on = PressKind.Hold; break;
+                    default: ctx.Error(onNode.Line, "「on」は \"press\"、\"double\"、\"hold\" のどれかにしてください。"); break;
+                }
+            }
+
+            ActionSpec? action = null;
+            JNode? a = b["action"];
+            bool actionOk = true;
+            if (a is null) { ctx.Error(b.Line, "割り当てに「action」がありません。"); actionOk = false; }
+            else if (a.Kind == JKind.Null)
+            {
+                if (!allowNullAction) { ctx.Error(a.Line, "「action」を null にできるのは、プロファイルの割り当てだけです（共通の割り当てを、そのアプリで止めるため）。"); actionOk = false; }
+            }
+            else
+            {
+                action = ReadAction(ctx, a);
+                actionOk = action is not null;
+            }
+
+            if (input is null || !actionOk) continue;
+            if (list.Any(x => x.Input == input && x.On == on))
+            {
+                ctx.Error(b.Line, $"入力「{input}」の{on.ToJapanese()}が、同じ並びに 2 つあります。");
+                continue;
+            }
+            list.Add(new Binding(input, on, action, b.Line));
+        }
+        return list;
+    }
+
+    static ActionSpec? ReadAction(Context ctx, JNode a)
+    {
+        if (!ctx.Expect(a, JKind.Object, "「action」")) return null;
+        string? type = ctx.RequiredString(a, "type", "「action」");
+        if (type is null) return null;
+        if (!ActionSpec.KnownTypes.Contains(type))
+        {
+            ctx.Error(a["type"]!.Line, NameSuggester.WithHint($"「{type}」という種類のアクションはありません。", type, ActionSpec.KnownTypes));
+            return null;
+        }
+        return new ActionSpec(type, a);
+    }
+
+    static ConfigOptions ReadOptions(Context ctx, JNode? o)
+    {
+        ConfigOptions d = ConfigOptions.Default;
+        if (o is null || !ctx.Expect(o, JKind.Object, "「options」")) return d;
+        ctx.CheckKeys(o, OptionKeys, "「options」");
+        return new ConfigOptions(
+            ctx.IntInRange(o, "doublePressMs", 100, 2000, d.DoublePressMs),
+            ctx.IntInRange(o, "holdMs", 200, 5000, d.HoldMs),
+            ctx.IntInRange(o, "hooksPort", 1025, 65535, d.HooksPort));
+    }
+
+    sealed class Context
+    {
+        readonly List<ConfigMessage> errors = [];
+        readonly List<ConfigMessage> warnings = [];
+
+        public bool HasErrors => errors.Count > 0;
+        public void Error(int line, string text) => errors.Add(new ConfigMessage(FileName, line, text));
+        public void Warn(int line, string text) => warnings.Add(new ConfigMessage(FileName, line, text));
+        public ConfigResult Result(AppConfig? config) => new(config, errors, warnings);
+
+        public bool Expect(JNode node, JKind kind, string what)
+        {
+            if (node.Kind == kind) return true;
+            Error(node.Line, $"{what}は{new JNode(kind, 0).KindName}で書いてください（今は{node.KindName}）。");
+            return false;
+        }
+
+        public void CheckKeys(JNode obj, string[] known, string where)
+        {
+            foreach (JProperty p in obj.Properties)
+                if (!known.Contains(p.Name))
+                    Error(p.Line, NameSuggester.WithHint($"{where}に「{p.Name}」という項目はありません。", p.Name, known));
+        }
+
+        public string? RequiredString(JNode obj, string key, string where)
+        {
+            JNode? v = obj[key];
+            if (v is null) { Error(obj.Line, $"{where}に「{key}」がありません。"); return null; }
+            if (v.Kind != JKind.String || string.IsNullOrWhiteSpace(v.Text)) { Error(v.Line, $"{where}の「{key}」は文字で書いてください。"); return null; }
+            return v.Text;
+        }
+
+        public string? OptionalString(JNode obj, string key, string what)
+        {
+            JNode? v = obj[key];
+            if (v is null) return null;
+            if (v.Kind != JKind.String) { Error(v.Line, $"{what}は文字で書いてください。"); return null; }
+            return v.Text;
+        }
+
+        public int IntInRange(JNode obj, string key, int min, int max, int fallback)
+        {
+            JNode? v = obj[key];
+            if (v is null) return fallback;
+            if (v.Kind != JKind.Number || v.Number != Math.Floor(v.Number) || v.Number < min || v.Number > max)
+            {
+                Error(v.Line, $"「{key}」は {min} から {max} までの整数にしてください。");
+                return fallback;
+            }
+            return (int)v.Number;
+        }
+    }
+}

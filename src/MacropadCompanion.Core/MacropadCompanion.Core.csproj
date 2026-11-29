@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Decisions that do not depend on Windows (D-028). Runs and is tested on Linux too. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MacropadCompanion.Core</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Debug info inside the DLL, so the published app stays one exe. -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Config\DefaultConfig.jsonc" LogicalName="MacropadCompanion.Core.DefaultConfig.jsonc" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MacropadCompanion.Core.Tests" />
+  </ItemGroup>
+
+</Project>

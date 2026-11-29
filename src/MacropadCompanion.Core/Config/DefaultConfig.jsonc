@@ -1,0 +1,103 @@
+// macropad-companion の設定ファイルです。保存すると、すぐ反映されます。
+// 書き方に誤りがあると、前の設定のまま動き、何行目が悪いかを知らせます。
+// 書き方の説明: https://github.com/fukuda-yuki/macropad-companion/blob/main/docs/requirements/02-config.md
+{
+  "$schema": "./config.schema.json",
+  "version": 1,
+
+  // パッドから届くキーに名前を付ける。VIA の割り当てと合わせる
+  "pad": {
+    "name": "DOIO KB16-01",
+    "inputs": {
+      "knobC.left": "F13",
+      "knobC.right": "F14",
+      "knobC.press": "F15",
+      "focusKey": "F16",
+      "front.claude": "F17",
+      "front.copilot": "F18",
+      "front.browser": "F19",
+      "approve": "F20",
+      "deny": "F21",
+      "waiting": "F22",
+      "dictation": "F23",
+      "snippets": "F24"
+    }
+  },
+
+  // どのアプリが前にあっても効く割り当て
+  "global": {
+    "bindings": [
+      { "input": "front.claude", "action": { "type": "bringToFront", "profile": "claude", "launch": true } },
+      { "input": "front.copilot", "action": { "type": "bringToFront", "profile": "copilot", "launch": true } },
+      { "input": "front.browser", "action": { "type": "bringToFront", "profile": "browser" } },
+      // 承認は、どのアプリが前にあっても効くように共通に置く
+      { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
+      { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
+      { "input": "waiting", "action": { "type": "goToWaiting" } },
+      { "input": "snippets", "action": { "type": "snippets" } }
+    ]
+  },
+
+  // 前面のアプリごとの割り当て。上から順に見て、最初に合ったものを使う
+  "profiles": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "match": { "process": ["claude.exe"] },
+      // 入力欄は、種類が Edit でクラスが ProseMirror の部品
+      "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
+      // 音声入力は「長押しして録音」のボタンを押す
+      "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
+      // 推論の強さは、モデルのボタンのメニューで選ぶ
+      "effort": {
+        "levels": ["low", "medium", "high", "xhigh", "max"],
+        "apply": {
+          "type": "menu",
+          "open": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } },
+          "submenu": { "uia": { "controlType": "MenuItem", "namePrefix": "エフォート" } },
+          "items": { "controlType": "RadioButton", "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" } }
+        },
+        "read": { "hooks": true, "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
+      },
+      "bindings": [
+        { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
+        { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
+        { "input": "knobC.press", "action": { "type": "effort", "set": "high" } },
+        { "input": "focusKey", "action": { "type": "focusInput" } },
+        { "input": "dictation", "action": { "type": "dictation" } }
+      ]
+    },
+    {
+      "id": "copilot",
+      "name": "Copilot",
+      "match": { "process": ["github.exe"] },
+      "launch": { "path": "%LOCALAPPDATA%\\Programs\\GitHub Copilot\\github.exe" },
+      // 入力欄は「Message」という名前の Edit
+      "focusInput": { "uia": { "controlType": "Edit", "name": "Message" } },
+      // 推論の強さは、キーで 1 段ずつ変える。段の並びは仮（モデルで変わる）
+      "effort": {
+        "levels": ["high", "xhigh", "max"],
+        "apply": { "type": "stepKeys", "down": "Ctrl+Shift+8", "up": "Ctrl+Shift+9", "waitMs": 2000 },
+        "read": { "uia": { "controlType": "Button", "nameContains": "model and reasoning" } }
+      },
+      "bindings": [
+        { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
+        { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
+        { "input": "focusKey", "action": { "type": "focusInput" } }
+      ]
+    },
+    {
+      "id": "browser",
+      "name": "ブラウザ",
+      "match": { "process": ["chrome.exe", "msedge.exe"] },
+      "bindings": []
+    }
+  ],
+
+  "options": {
+    // 2 回押しとみなす間隔（ミリ秒）
+    "doublePressMs": 350,
+    // 長押しとみなす長さ（ミリ秒）
+    "holdMs": 600
+  }
+}
