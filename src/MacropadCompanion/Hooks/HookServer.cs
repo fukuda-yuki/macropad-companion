@@ -9,10 +9,23 @@ namespace MacropadCompanion.Hooks;
 /// <summary>
 /// Takes the HTTP hooks of Claude Code on 127.0.0.1 only (design 01, chapter 6; D-030). Reads the request line,
 /// the headers and a body of the stated length, and nothing more. Every event is answered at once with an empty
-/// 200, so Claude never waits; answering permissions from the pad comes with #54. Events go to the UI thread.
+/// 200, so Claude never waits, except a PermissionRequest that the pad can answer: that request stays open until
+/// the answer comes (requirement 05, chapter 4.4). Events go to the UI thread.
 /// </summary>
 internal sealed class HookServer : IDisposable
 {
+    /// <summary>A permission request that waits. Set <see cref="Answer"/> to "" (no decision) or to the answer JSON.</summary>
+    public sealed class PermissionWait
+    {
+        public TaskCompletionSource<string> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Raised on the UI thread when the request closed or timed out without an answer.</summary>
+        public Action? Gone { get; set; }
+    }
+
+    /// <summary>Just under the 600 seconds of the hook, so the request ends with "no decision", never with an error.</summary>
+    internal static TimeSpan PermissionWaitLimit { get; set; } = TimeSpan.FromSeconds(590);
+
     static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
     readonly TcpListener listener;
     readonly string token;
@@ -20,8 +33,8 @@ internal sealed class HookServer : IDisposable
     readonly Action<Action> post;
     readonly CancellationTokenSource stop = new();
 
-    /// <summary>A checked event, raised on the UI thread.</summary>
-    public event Action<HookEvent>? Received;
+    /// <summary>A checked event, raised on the UI thread. A PermissionRequest comes with a wait that must be answered.</summary>
+    public event Action<HookEvent, PermissionWait?>? Received;
 
     public HookServer(int port, string token, Action<Action> post)
     {
@@ -94,14 +107,46 @@ internal sealed class HookServer : IDisposable
                 byte[] body = await ReadBody(stream, rest, (int)head.ContentLength, timeout.Token);
                 HookCheck checkedBody = HookProtocol.ReadBody(head, body);
                 Array.Clear(body); // the body can hold prompts and commands: drop it now
+                if (checkedBody.Event is { EventName: "PermissionRequest" } p)
+                {
+                    await WaitForAnswer(stream, p);
+                    return;
+                }
                 await Answer(stream, checkedBody.Status, checkedBody.Reason, head, timeout.Token);
-                if (checkedBody.Event is { } e) post(() => Received?.Invoke(e));
+                if (checkedBody.Event is { } e) post(() => Received?.Invoke(e, null));
             }
             catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or ObjectDisposedException)
             {
                 // The caller went away or was too slow: nothing to answer.
             }
         }
+    }
+
+    /// <summary>Keep the request open until the pad answers, the caller goes away, or the time runs out.</summary>
+    async Task WaitForAnswer(NetworkStream stream, HookEvent e)
+    {
+        var wait = new PermissionWait();
+        post(() =>
+        {
+            if (Received is null) wait.Answer.TrySetResult("");
+            else Received.Invoke(e, wait);
+        });
+        // A read returns 0 when Claude closes the request, for example after an answer on the screen.
+        var closed = stream.ReadAsync(new byte[1], stop.Token).AsTask();
+        var limit = Task.Delay(PermissionWaitLimit, stop.Token);
+        Task first = await Task.WhenAny(wait.Answer.Task, closed, limit);
+        if (first != wait.Answer.Task)
+        {
+            wait.Answer.TrySetResult("");
+            post(() => wait.Gone?.Invoke());
+            if (first == closed) return;
+        }
+        string json = await wait.Answer.Task;
+        // Only that an answer was sent: the answer and the tool stay out of the log (D-015).
+        Log.Write("hook-permission", ("result", json.Length == 0 ? "no-decision" : "answered"));
+        using var write = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        write.CancelAfter(ReadTimeout);
+        await stream.WriteAsync(HookProtocol.JsonResponse(json), write.Token);
     }
 
     static async Task Answer(NetworkStream stream, int status, string reason, HttpHead? head, CancellationToken ct)

@@ -54,7 +54,7 @@ public sealed class HookServerTests
         int port = FreePort();
         var got = new ConcurrentQueue<HookEvent>();
         using var server = new HookServer(port, Token, a => a());
-        server.Received += got.Enqueue;
+        server.Received += (e, wait) => { got.Enqueue(e); wait?.Answer.TrySetResult(""); };
         Assert.IsNull(server.Start());
 
         string body = """{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"C:\\work\\app","tool_name":"Bash","tool_input":{"command":"npm test"}}""";
@@ -72,7 +72,7 @@ public sealed class HookServerTests
         int port = FreePort();
         var got = new ConcurrentQueue<HookEvent>();
         using var server = new HookServer(port, Token, a => a());
-        server.Received += got.Enqueue;
+        server.Received += (e, _) => got.Enqueue(e);
         Assert.IsNull(server.Start());
         const string body = """{"session_id":"s1"}""";
 
@@ -103,5 +103,56 @@ public sealed class HookServerTests
         {
             other.Stop();
         }
+    }
+
+    static string SendAll(TcpClient client, string request)
+    {
+        NetworkStream stream = client.GetStream();
+        stream.Write(Encoding.UTF8.GetBytes(request));
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
+    [TestMethod]
+    public void APermissionWaitsForThePadAndGetsTheAnswer()
+    {
+        int port = FreePort();
+        HookServer.PermissionWait? held = null;
+        using var server = new HookServer(port, Token, a => a());
+        server.Received += (_, wait) => held = wait;
+        Assert.IsNull(server.Start());
+
+        using var client = new TcpClient();
+        client.Connect(IPAddress.Loopback, port);
+        Task<string> response = Task.Run(() => SendAll(client, Request(port, "PermissionRequest", """{"session_id":"s1","tool_name":"Bash"}""")));
+        Until(() => held is not null);
+        Assert.IsNotNull(held);
+        Thread.Sleep(300);
+        Assert.IsFalse(response.IsCompleted, "the request must stay open until the pad answers");
+
+        held.Answer.TrySetResult(Approvals.ResponseJson(ApproveDecision.AllowOnce));
+        Assert.IsTrue(response.Wait(3000));
+        StringAssert.StartsWith(response.Result, "HTTP/1.1 200 OK");
+        StringAssert.Contains(response.Result, "\"behavior\":\"allow\"");
+    }
+
+    [TestMethod]
+    public void APermissionClosedByClaudeIsGone()
+    {
+        int port = FreePort();
+        HookServer.PermissionWait? held = null;
+        bool gone = false;
+        using var server = new HookServer(port, Token, a => a());
+        server.Received += (_, wait) => { held = wait; wait!.Gone = () => gone = true; };
+        Assert.IsNull(server.Start());
+
+        using (var client = new TcpClient())
+        {
+            client.Connect(IPAddress.Loopback, port);
+            client.GetStream().Write(Encoding.UTF8.GetBytes(Request(port, "PermissionRequest", """{"session_id":"s1","tool_name":"Bash"}""")));
+            Until(() => held is not null);
+        }
+        Until(() => gone);
+        Assert.IsTrue(gone);
     }
 }

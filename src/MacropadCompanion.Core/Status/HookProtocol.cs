@@ -47,7 +47,7 @@ public static class HookProtocol
     public const string PathPrefix = "/macropad-companion/v1/";
     public const string TokenHeader = "X-Macropad-Companion-Token";
     public const int MaxBodyBytes = 1024 * 1024;
-    const int PreviewLength = 60;
+    const int CommandPreviewLength = 40;
 
     /// <summary>The events the app takes (research 05, chapter 4.3).</summary>
     public static readonly IReadOnlyList<string> Events =
@@ -113,6 +113,15 @@ public static class HookProtocol
     public static byte[] EmptyResponse(int status = 200) =>
         Encoding.ASCII.GetBytes($"HTTP/1.1 {status} {Reason(status)}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 
+    /// <summary>An answer with a JSON body, or the empty answer when the body is empty.</summary>
+    public static byte[] JsonResponse(string json)
+    {
+        if (json.Length == 0) return EmptyResponse();
+        byte[] body = Encoding.UTF8.GetBytes(json);
+        byte[] head = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+        return [.. head, .. body];
+    }
+
     static string Reason(int status) => status switch
     {
         200 => "OK", 400 => "Bad Request", 403 => "Forbidden", 404 => "Not Found", 405 => "Method Not Allowed",
@@ -124,13 +133,26 @@ public static class HookProtocol
     static string? Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    /// <summary>The start of the command or the file, for the approval overlay only. Never logged or notified.</summary>
+    /// <summary>
+    /// What the approval overlay shows (requirement 05, chapter 4.3): the first 40 characters of a command,
+    /// the file name without folders, or the host of a web address. Never logged or notified.
+    /// </summary>
     static string? PreviewOf(JsonElement root)
     {
         if (!root.TryGetProperty("tool_input", out JsonElement input) || input.ValueKind != JsonValueKind.Object) return null;
-        string? text = Text(input, "command") ?? Text(input, "file_path") ?? Text(input, "url") ?? Text(input, "pattern");
-        if (text is null) return null;
-        text = text.ReplaceLineEndings(" ").Trim();
-        return text.Length <= PreviewLength ? text : text[..PreviewLength] + "…";
+        string? tool = Text(root, "tool_name");
+        switch (tool)
+        {
+            case "Bash" or "PowerShell":
+                string? command = Text(input, "command")?.ReplaceLineEndings(" ").Trim();
+                return command is null ? null : command.Length <= CommandPreviewLength ? command : command[..CommandPreviewLength] + "…";
+            case "Edit" or "Write" or "MultiEdit" or "NotebookEdit":
+                string? file = Text(input, "file_path") ?? Text(input, "notebook_path");
+                return file?.Split('\\', '/').LastOrDefault(x => x.Length > 0);
+            case "WebFetch":
+                return Uri.TryCreate(Text(input, "url"), UriKind.Absolute, out Uri? uri) ? uri.Host : null;
+            default:
+                return null;
+        }
     }
 }

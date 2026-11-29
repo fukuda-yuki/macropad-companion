@@ -75,7 +75,7 @@ public sealed class HookProtocolTests
     public void APreviewIsShortAndOnlyForPermissions()
     {
         string json = $$"""{ "session_id": "a", "tool_name": "Bash", "tool_input": { "command": "{{new string('x', 200)}}" } }""";
-        Assert.AreEqual(61, HookProtocol.ReadBody(Head(), Encoding.UTF8.GetBytes(json)).Event!.Preview!.Length);
+        Assert.AreEqual(41, HookProtocol.ReadBody(Head(), Encoding.UTF8.GetBytes(json)).Event!.Preview!.Length);
         Assert.IsNull(HookProtocol.ReadBody(Head("/macropad-companion/v1/PreToolUse"), Encoding.UTF8.GetBytes(json)).Event!.Preview);
     }
 
@@ -99,4 +99,15 @@ public sealed class HookProtocolTests
     [TestMethod]
     public void TheEmptyAnswerIsAValidResponse() =>
         Assert.AreEqual("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", Encoding.ASCII.GetString(HookProtocol.EmptyResponse()));
+
+    [TestMethod]
+    [DataRow("Edit", """{"file_path":"C:\\Users\\me\\app\\Program.cs"}""", "Program.cs")]
+    [DataRow("Write", """{"file_path":"/home/me/app/a.txt"}""", "a.txt")]
+    [DataRow("WebFetch", """{"url":"https://learn.microsoft.com/dotnet/?q=secret"}""", "learn.microsoft.com")]
+    [DataRow("mcp__docs__search", """{"query":"secret"}""", null)]
+    public void ThePreviewShowsLittle(string tool, string input, string? expected)
+    {
+        string json = $$"""{ "session_id": "a", "tool_name": "{{tool}}", "tool_input": {{input}} }""";
+        Assert.AreEqual(expected, HookProtocol.ReadBody(Head(), Encoding.UTF8.GetBytes(json)).Event!.Preview);
+    }
 }

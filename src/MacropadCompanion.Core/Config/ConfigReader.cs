@@ -30,6 +30,7 @@ public static class ConfigReader
     static readonly string[] EffortActionKeys = ["type", "step", "set"];
     static readonly string[] BringToFrontKeys = ["type", "profile", "launch", "whenFront"];
     static readonly string[] SnippetsActionKeys = ["type", "prev", "next", "choose"];
+    static readonly string[] ApproveActionKeys = ["type", "decision", "confirm"];
 
     public static ConfigResult Read(string text)
     {
@@ -426,6 +427,7 @@ public static class ConfigReader
             "bringToFront" => ReadBringToFront(ctx, a) is { } b ? new ActionSpec(type, a) { Details = b } : null,
             "effort" => ReadEffortAction(ctx, a) is { } e ? new ActionSpec(type, a) { Details = e } : null,
             "snippets" => ReadSnippetsAction(ctx, a) is { } sn ? new ActionSpec(type, a) { Details = sn } : null,
+            "approve" => ReadApproveAction(ctx, a) is { } ap ? new ActionSpec(type, a) { Details = ap } : null,
             _ => new ActionSpec(type, a),
         };
     }
@@ -450,6 +452,23 @@ public static class ConfigReader
             return new EffortAction((int)step.Number, null);
         }
         return new EffortAction(0, set);
+    }
+
+    /// <summary>The approve key: allow once or deny; "always allow" does not exist (D-011).</summary>
+    static Status.ApproveAction? ReadApproveAction(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, ApproveActionKeys, "「approve」のアクション");
+        string? decision = ctx.RequiredString(a, "decision", "「approve」のアクション");
+        bool confirm = ctx.OptionalBool(a, "confirm", "「confirm」") ?? true;
+        switch (decision)
+        {
+            case null: return null;
+            case "allowOnce": return new Status.ApproveAction(Status.ApproveDecision.AllowOnce, confirm);
+            case "deny": return new Status.ApproveAction(Status.ApproveDecision.Deny, confirm);
+            default:
+                ctx.Error(a["decision"]!.Line, "「decision」は \"allowOnce\"（1 回だけ許可）か \"deny\"（拒否）にしてください。いつも許可する答えは返しません。");
+                return null;
+        }
     }
 
     /// <summary>The inputs that move and choose in the snippet list while it is open (usually the knob).</summary>
