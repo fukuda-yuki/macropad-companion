@@ -3,7 +3,7 @@
 - Issue: [#14](https://github.com/fukuda-yuki/macropad-companion/issues/14)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている。数字の目標は、M2（設計と技術検証）で測るまで仮
-- 前提: D-007、D-008、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)、[#14 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/14)。#5、#6、#7 の調査と、要件 02・03・04（プルリクエスト #17、#19、#18、#20、#22、#21）も使う。まだ main にないので、リンクにしていない
+- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)、[#14 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/14)。#5、#6、#7 の調査と、要件 02・03・04（プルリクエスト #17、#19、#18、#20、#22、#21）も使う。まだ main にないので、リンクにしていない
 
 ## 結論
 
@@ -221,8 +221,7 @@
 | 複数のモニター | オーバーレイは、前面のアプリのウィンドウがあるモニターに出す（要件 04 の 3.3）。アプリを前に出すときに、ウィンドウを動かさない（要件 03 の 3.1） | PC での確認: 2 つのモニターで、それぞれのアプリを前に出し、表示の場所を見る |
 
 - 入力欄のあたりをクリックする予備の手段（#7 の調査の 1 章）は、拡大率の扱いを間違えると違う場所を押してしまう。常駐アプリは、モニターごとの拡大率を正しく扱う設定で動かす。
-- Windows Forms は、.NET Framework 4.7 以降と Windows 10 の Creators Update 以降で、モニターごとの拡大率に対応する。この対応は、exe の隣に置く設定ファイル（`app.config`。配るときは `<exe の名前>.exe.config` になる）で有効にする（公式、[Windows Forms の高 DPI 対応](https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms)）。
-  - ただし、このファイルを置くと exe 1 つではなくなる（D-007）。そこで、exe の中に入れる情報（マニフェスト）で拡大率への対応を宣言し、常駐アプリの小さな画面は自分で大きさを合わせる案もある（推測）。どちらにするかは M2 で試して決める。
+- Windows Forms（.NET 6 以降）は、プロジェクトの設定 `ApplicationHighDpiMode` を `PerMonitorV2` にすると、モニターごとの拡大率に合わせる。起動時にこの設定を使うコードが自動でできるので、exe の隣の設定ファイルは要らない（公式、[.NET Desktop SDK の設定](https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props-desktop)。実機、要件 07 の 7 章）。exe の隣の設定ファイル（`app.config`）で有効にする方法は、.NET Framework だけのもの（公式、[Windows Forms の高 DPI 対応](https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms)）。
 
 ### 4.4 画面の文言
 
@@ -291,3 +290,4 @@
 | RegisterApplicationRestart | https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-registerapplicationrestart |
 | UnhookWinEvent | https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-unhookwinevent |
 | Windows Forms の高 DPI 対応 | https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms |
+| .NET Desktop SDK の設定（`ApplicationHighDpiMode`） | https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props-desktop |
