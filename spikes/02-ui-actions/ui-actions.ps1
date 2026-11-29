@@ -577,6 +577,8 @@ function Step-ClaudeEffort {
         Result $s 'ng' 'the current effort item is not readable, so nothing was changed (it could not be put back)'; return
     }
     $curIdx = [array]::IndexOf($eff, $cur)
+    # Read the name now: the element is gone once the menu closes.
+    $origItemName = Get-Prop $cur 'Name'
     $targetIdx = if ($curIdx -gt 0) { $curIdx - 1 } else { 1 }
     $targetName = Get-Prop $eff[$targetIdx] 'Name'
     $how = Invoke-El $eff[$targetIdx]
@@ -589,7 +591,6 @@ function Step-ClaudeEffort {
     # Put the original level back.
     $restored = $false
     if ($true) {
-        $origItemName = Get-Prop $cur 'Name'
         $menu2 = Open-ClaudeModelMenu $s
         if ($menu2 -and $menu2.Items.Count -gt 0) {
             $x2 = Expand-EffortSubmenu $s $menu2
@@ -630,6 +631,12 @@ function Step-ClaudeDictation {
     $p2 = Get-ClaudeParts
     $draft = ($p2.Send -and (Get-Prop $p2.Send 'IsEnabled'))
     Say $s ("the input box has text now: {0}" -f $draft)
+    if ($draft -and $p2.Input) {
+        # The text came from this test's recording. Delete it without reading it. Never press Enter.
+        if (Front-Claude $s) { Clear-AppInput $p2.Input $Claude.Hwnd }
+        $draft = (Get-Prop (Get-ClaudeParts).Send 'IsEnabled')
+        Say $s ("deleted the dictation text; text left: {0}" -f $draft)
+    }
     $result = if ($t) { "toggle states: $on -> $off" } else { "no toggle pattern; pressed with $how" }
     if ($set) {
         $baseline = @(Get-MenuItems $ClaudeEl $Claude.Pid).Count
@@ -769,7 +776,7 @@ function Get-CopilotParts {
     $inBox = Find-ByType $CopilotEl $CT::Edit | Where-Object { (Get-Prop $_ 'Name') -match '^Message' } | Select-Object -First 1
     $buttons = @(Find-ByType $CopilotEl $CT::Button)
     $model = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '(?i)model and reasoning' } | Select-Object -First 1
-    $send  = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '(?i)^send' } | Select-Object -First 1
+    $send  = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '(?i)^send( message)?$' } | Select-Object -First 1
     $stop  = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '(?i)^(stop|cancel)' } | Select-Object -First 1
     return [pscustomobject]@{ Input = $inBox; Model = $model; Send = $send; Stop = $stop }
 }
