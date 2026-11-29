@@ -3,7 +3,7 @@
 - Issue: [#10](https://github.com/fukuda-yuki/macropad-companion/issues/10)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている
-- 前提: D-007（.NET Framework 4.8 の単一の exe）、D-008（誤検知を避ける約束）、D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)（設定は常駐アプリが受け持つ操作だけにする）、[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（取り入れるもの）。#5、#6、#7 の調査（プルリクエスト #17、#19、#18）も使う。まだ main にないので、リンクにしていない
+- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008（誤検知を避ける約束）、D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)（設定は常駐アプリが受け持つ操作だけにする）、[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（取り入れるもの）。#5、#6、#7 の調査（プルリクエスト #17、#19、#18）も使う。まだ main にないので、リンクにしていない
 
 ## 結論
 
@@ -24,15 +24,16 @@
 
 ## 2. ファイルの形式
 
-| 形式 | コメント | .NET Framework 4.8 で読む | エディタの補完と検証 | 判断 |
+| 形式 | コメント | .NET 10 で読む | エディタの補完と検証 | 判断 |
 |---|---|---|---|---|
-| コメント付きの JSON（JSONC） | 書ける | 小さな読み取りを自分で書く | VS Code が JSON Schema で補完・検証する | **採用** |
-| ふつうの JSON | 書けない | 標準の部品（`DataContractJsonSerializer`）で読める | 同上 | コメントが書けないので使わない |
-| YAML | 書ける | 外部のライブラリが要り、exe 1 つにしにくい | 拡張機能が要る | 使わない |
+| コメント付きの JSON（JSONC） | 書ける | 標準の部品（`System.Text.Json`）で読める。コメントと最後のカンマを読み飛ばす設定がある | VS Code が JSON Schema で補完・検証する | **採用** |
+| ふつうの JSON | 書けない | 標準の部品（`System.Text.Json`）で読める | 同上 | コメントが書けないので使わない |
+| YAML | 書ける | 外部のライブラリが要る（08 で使わないことにしている） | 拡張機能が要る | 使わない |
 | TOML | 書ける | 同上 | 拡張機能が要る | 使わない |
 | XML | 書ける | 標準で読めて、標準で検証もできる | 拡張機能が要る。手で書くには長すぎる | 使わない |
 
-- JSONC を読む部分は自分で書く。08 の「JSON は `DataContractJsonSerializer` か、小さな自前の読み取りで扱う」に合う（[08](../research/08-tech-stack.md#なぜ-net-framework-48-か)）。コメント（`//` と `/* */`）と、最後の要素のあとのカンマを読み飛ばす。
+- JSONC は、.NET に入っている `System.Text.Json` で読む。コメント（`//` と `/* */`）を読み飛ばし、最後の要素のあとのカンマを許す設定にする（公式、[コメントと最後のカンマ](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/invalid-json)、[08](../research/08-tech-stack.md)）。外部のライブラリは要らない。
+- 8 章の「何行目の何が悪いか」は、次のように出せる（実機、クラウドの Linux で試した）。書き方の誤り（カッコの閉じ忘れなど）は、`System.Text.Json` が何行目かを教える。知らない項目のような中身の誤りは、読みながら項目ごとの行を覚えておいて出す。
 - VS Code は、ファイルの中の `$schema` でスキーマ（ファイルの形の定義）を知り、入力の候補、説明の表示、誤りの赤い波線を出す（公式、[Editing JSON with Visual Studio Code](https://code.visualstudio.com/docs/languages/json)）。
 - VS Code の「コメント付きの JSON」の扱いは、設定ファイル（`settings.json` など）に使われる、とある（公式、同）。拡張子 `.jsonc` のファイルが自動でこの扱いになるかは、書かれていない（未確認）。M2 で確かめ、だめなら `files.associations` の設定で結び付ける方法を書く。
 
@@ -199,7 +200,8 @@
 ## 9. 検証の方針（JSON Schema）
 
 - スキーマは、エディタの補完と検証のためだけに使う。常駐アプリの中に入れておき、起動したときに設定と同じフォルダへ書き出す。
-- 常駐アプリの中の検証は、スキーマとは別に自分で書く。.NET Framework 4.8 には JSON Schema で検証する部品がなく、外部のライブラリも使わないため（D-007、08）。
+- 常駐アプリの中の検証は、スキーマとは別に自分で書く。.NET 10 には、C# の型からスキーマを書き出す部品（`JsonSchemaExporter`、.NET 9 から）はある。ただし公式の説明は書き出しだけで、スキーマで設定を検証する部品は見当たらない（公式、[スキーマの書き出し](https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/extract-schema)）。外部のライブラリも使わない（D-018、08）。
+- スキーマを手で書くか、C# の型から書き出すかは、M2 で決める。書き出せば、スキーマと中の検証がずれにくい（推測）。
 - スキーマと中の検証がずれないように、テストで同じサンプルを両方に通す（#15）。
 
 ## 10. 設定画面とプラグイン
@@ -248,3 +250,5 @@
 |---|---|
 | Editing JSON with Visual Studio Code | https://code.visualstudio.com/docs/languages/json |
 | #9 の所有者のコメント | https://github.com/fukuda-yuki/macropad-companion/issues/9 |
+| System.Text.Json でコメントと最後のカンマを読む | https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/invalid-json |
+| System.Text.Json のスキーマの書き出し | https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/extract-schema |
