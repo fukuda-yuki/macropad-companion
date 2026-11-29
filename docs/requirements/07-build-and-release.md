@@ -211,6 +211,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | hooks を入れる・外す | 偽の `settings.json` で、ほかのツールの hooks が残るか。壊れたファイルに触らないか。外したあと元に戻るか | 4.3 |
 
 - 画面が要るテスト（ウィンドウへのキーの送信、UI Automation、`RegisterHotKey`）が、GitHub の Windows の環境で動くかはわからない。GitHub の説明には、画面のあるセッションがあるかが書かれていない（公式、2.1）。ほかの CI で、自分で用意した PC に画面のセッションを作ってから、画面のテストを動かした報告はある（報告、[CI でデスクトップのテストを動かした例](https://sep.com/blog/executing-windows-desktop-app-system-tests-in-ci/)）。M2 で小さく試し（#40）、動かなければ PC での確認に回す。
+- **2026-11-29 に試した結果（#40、[spikes/40-ci-check](../../spikes/40-ci-check/)）**: `windows-latest`（Windows Server 2025、版 10.0.26100）で、画面の要る 4 つの確かめがすべて通った。F13〜F24 の 12 個を修飾キーなしで登録できた。`SendInput` で送った F13 が、190 ミリ秒でホットキーとして届いた。自分の窓を前に出せた。UI Automation でボタンを見つけて押せた。実行は画面のあるセッション（セッション 2）だった（実機）。そのため、Windows の部分のテストは Actions の Windows で動かす（D-025）。ほかのアプリ（Claude、Copilot）が要る確かめは、Actions では行えないので PC で行う。
 - Actions は管理者として動くので（2.1）、権限に関わることは PC で確かめる。たとえば、UAC の確認が出ないこと。管理者の権限で動くアプリには、常駐アプリからキーを送れない（#7 の調査の 4.1）。Actions ではすべてが管理者で動くので、この違いが見えない。
 
 ## 6. PC で確かめる
@@ -254,7 +255,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | Core のテストを Linux で動かす（MSTest 4.0.1、`net10.0`） | 通った |
 | Windows の部分のテストのプロジェクト（`net10.0-windows`） | Linux でビルドはできた。動かそうとすると、デスクトップ用ランタイムがないので止まった（予想どおり） |
 | 比べるために、.NET を exe に詰めた形（セルフコンテイン）にする | exe が 164,818,929 バイト（約 165 MB）。WPF のネイティブの DLL が 5 つ、exe の隣に残った。この形は使わない（D-018） |
-| Linux でビルドした exe が、Windows で動くか | 未確認。M2 で、Actions の Windows か PC で確かめる（#40） |
+| Linux でビルドした exe が、Windows で動くか | 動いた。Linux でビルドした exe を、Actions の Windows で動かした（2026-11-29、#40）。Actions の Windows には、.NET 10 のデスクトップ用ランタイムが入っていた |
 
 - .NET SDK は、Ubuntu のパッケージで入れた。Microsoft の配布の場所（`dot.net`）には、この環境のネットワークの決まりでつながらなかった（実機）。
 - Windows でしか動かないテストは、Actions の Windows で動かす。エージェントは、その結果をプルリクエストの確認の欄（チェック）で見る。
@@ -298,9 +299,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 
 | こと | 決まる条件 |
 |---|---|
-| GitHub の Windows の環境で、画面の要るテストが動くか | #40 |
-| Linux でビルドした exe が、Windows で動くか | #40 |
-| `windows-latest` が今どの Windows か | M2 で Actions を動かすとき |
+| （この表の 3 つは、#40 で確かめて 5 章と 7 章に書いた） | |
 
 ## 10. ほかの Issue に回すこと
 
