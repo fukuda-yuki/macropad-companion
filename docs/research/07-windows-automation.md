@@ -3,13 +3,13 @@
 - Issue: [#7](https://github.com/fukuda-yuki/macropad-companion/issues/7)
 - 調べた日: 2026-11-29
 - 調べ方: Microsoft の公式ドキュメント（Win32 API と .NET）、Microsoft の開発者ブログ（The Old New Thing）、Electron と Chromium の公式ドキュメントを読んだ。PC ではまだ試していない
-- 前提: [08](08-tech-stack.md) と D-007・D-008 の約束。C# と .NET Framework 4.8 で作る。キーボードのフックは使わず、パッドの F13〜F24 を `RegisterHotKey` で受ける。キーは対象アプリが前面にあるときだけ送る
+- 前提: [08](08-tech-stack.md) と D-018・D-008 の約束。C# と .NET 10 で作る（D-018 で D-007 の .NET Framework 4.8 から切り替えた。プルリクエスト #28）。キーボードのフックは使わず、パッドの F13〜F24 を `RegisterHotKey` で受ける。キーは対象アプリが前面にあるときだけ送る
 
 ## 結論
 
 1. パッドのキーを受けた直後なら、ふつうの方法（`SetForegroundWindow`）でアプリを前に出せる見込み。ホットキーを受けたウィンドウは前面にする権利をもらえる、と Microsoft の開発者ブログにある。
 2. 文字は、IME に左右されにくい Unicode の送り方（`SendInput` の `KEYEVENTF_UNICODE`）を第一にする。日本語 IME がオンでも崩れないかは、PC で確かめる。だめなら、IME をいったん切るか、貼り付けにする。
-3. 入力欄へ移るには、UI Automation で入力欄を探してカーソルを移す。いちばん大きな不確かさは、.NET Framework の UI Automation で Claude Desktop の中が見えるか。M2 の最初に PC で確かめる。
+3. 入力欄へ移るには、UI Automation で入力欄を探してカーソルを移す。いちばん大きな不確かさは、.NET の UI Automation のクラスで Claude Desktop の中が見えるか。M2 の最初に PC で確かめる。
 
 ## 1. 4 つの操作の方式
 
@@ -100,11 +100,11 @@
 - Claude-Dictate-Hotkey は、UI Automation で Claude Desktop のボタンを名前で探して押している（報告、[00 の 3.5](00-starting-point.md#35-ui-automation)）。使える見込みは高い。
 - FlaUI の FAQ には "Chrome does not provide accessibility by default" とあり、起動のオプション `--force-renderer-accessibility` で回避している（報告、[FlaUI FAQ](https://github.com/FlaUI/FlaUI/wiki/FAQ)、2022 年の記述で古い）。
 
-### 5.2 .NET Framework 4.8 での使い方
+### 5.2 .NET 10 での使い方
 
-- 08 は、.NET Framework に入っている UI Automation のクラス（`System.Windows.Automation`）を使う、としている。
+- 08 は、.NET に入っている UI Automation のクラス（`System.Windows.Automation`）を使う、としている。.NET 10 では、このクラスは WPF の部品に入っている。プロジェクトに WPF の参照（`UseWPF`）を足すと使える（実機、クラウドの Linux で試しにビルドした。要件 07 の 7 章）。部品は PC の .NET に入っているので、exe の隣に DLL を置かなくてよい。
 - このクラスの説明ページは、最新の情報は Windows の UI Automation（COM の API）の文書を見るように、と書いている（公式、[.NET の UI Automation](https://learn.microsoft.com/dotnet/framework/ui-automation/ui-automation-overview)）。新しい Chromium の画面の中まで、この古いクラスで見えるかは確かめる必要がある（推測）。
-- 見えなければ、Windows の UI Automation の COM の API を直接使う。.NET Framework 4.8 からも COM として呼べる。追加の DLL を置かずに exe 1 つにまとめられる見込み（推測、M2 で確かめる）。
+- 見えなければ、Windows の UI Automation の COM の API を直接使う。.NET 10 からも COM として呼べる見込み。追加の DLL を置かずに exe 1 つにまとめられる見込み（推測、M2 で確かめる）。
 
 ### 5.3 探し方、速さ、見つからないとき
 
@@ -128,7 +128,7 @@
 
 1〜3 は画面を読むだけです。4〜7 は Claude Desktop や Copilot App を前に出したり、文字を打ったりするので、所有者が PC を使っていないときに行い、終わったら元に戻します。
 
-1. PowerShell で Claude Desktop の UI Automation の要素を書き出し、入力欄と許可カードのボタンが見えるか（.NET Framework のクラスで）
+1. PowerShell で Claude Desktop の UI Automation の要素を書き出し、入力欄と許可カードのボタンが見えるか（Windows PowerShell 5.1 の .NET Framework のクラスで。常駐アプリが使う .NET 10 のクラスも同じ作りなので、結果は同じ見込み（推測））
 2. Claude Desktop と Copilot App の実行ファイル名と、ウィンドウの数
 3. Alt+Tab、クリック、Win+数字のどれで切り替えても、前面のイベントが届くか
 4. F13 を受けて、Claude Desktop と Copilot App を前に出せるか。最小化されているとき、別の仮想デスクトップにあるとき
@@ -173,3 +173,4 @@
 | Chromium の UI Automation 対応（Chrome のブログ） | https://developer.chrome.com/blog/windows-uia-support-update |
 | FlaUI FAQ | https://github.com/FlaUI/FlaUI/wiki/FAQ |
 | .NET Framework の UI Automation | https://learn.microsoft.com/dotnet/framework/ui-automation/ui-automation-overview |
+| UI Automation のクラス（.NET の API の説明） | https://learn.microsoft.com/dotnet/api/system.windows.automation.automationelement |

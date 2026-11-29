@@ -80,7 +80,7 @@
 ### 3.5 UI Automation
 
 - [Claude-Dictate-Hotkey](https://github.com/AweGuider/Claude-Dictate-Hotkey)（AutoHotkey v2、Windows 用）は、UI Automation で Claude Desktop の Dictate ボタンを名前で探して押しています。画面の座標はクリックしていません。Windows の Claude Desktop は UI Automation で要素をたどれる見込みが高いです（報告）。
-- ただし、この方法は英語の UI 前提で、UI が変わると壊れます。このツールは、ボタンが見つからないときは音を鳴らして止まる作りです（報告）。→ #7 で、.NET Framework の UI Automation で Claude Desktop の中まで見えるかを、M2 の最初に PC で確かめることにしました（[07 の 5 章](07-windows-automation.md#5-ui-automation)）。
+- ただし、この方法は英語の UI 前提で、UI が変わると壊れます。このツールは、ボタンが見つからないときは音を鳴らして止まる作りです（報告）。→ #7 で、.NET の UI Automation で Claude Desktop の中まで見えるかを、M2 の最初に PC で確かめることにしました（[07 の 5 章](07-windows-automation.md#5-ui-automation)）。
 
 ### 3.6 Claude Desktop Buddy（BLE）
 
