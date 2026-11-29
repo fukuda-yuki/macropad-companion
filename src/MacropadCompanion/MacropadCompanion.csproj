@@ -5,6 +5,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- For the UI Automation classes (requirement 07, chapter 2.2). -->
+    <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -27,6 +29,11 @@
 
   <ItemGroup>
     <EmbeddedResource Include="app.ico" LogicalName="MacropadCompanion.app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- With UseWPF the SDK leaves System.IO out of the implicit usings. -->
+    <Using Include="System.IO" />
   </ItemGroup>
 
   <ItemGroup>

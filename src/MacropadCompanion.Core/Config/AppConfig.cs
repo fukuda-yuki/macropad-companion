@@ -37,6 +37,9 @@ public sealed record Profile(
     /// <summary>How to start the app when it is not running, or null when the profile does not say.</summary>
     public LaunchSpec? Launch { get; init; }
 
+    /// <summary>How to find the input box, or null when the profile does not say.</summary>
+    public FocusInputSpec? FocusInput { get; init; }
+
     /// <summary>True when the process name matches. "claude", "claude.exe" and "Claude.EXE" are the same.</summary>
     public bool Matches(string processName)
     {

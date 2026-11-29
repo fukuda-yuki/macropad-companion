@@ -74,8 +74,8 @@
       "name": "Copilot",
       "match": { "process": ["github.exe"] },
       "launch": { "path": "%LOCALAPPDATA%\\Programs\\GitHub Copilot\\github.exe" },
-      // 入力欄は「Message」という名前の Edit
-      "focusInput": { "uia": { "controlType": "Edit", "name": "Message" } },
+      // 入力欄は「Message」という名前の Edit。見つからなくても、Copilot は打った文字を入力欄に入れる
+      "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
       // 推論の強さは、キーで 1 段ずつ変える。段の並びは仮（モデルで変わる）
       "effort": {
         "levels": ["high", "xhigh", "max"],

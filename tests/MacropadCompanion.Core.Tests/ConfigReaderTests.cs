@@ -14,7 +14,7 @@ public sealed class ConfigReaderTests
             { "input": "front.claude", "action": { "type": "bringToFront", "profile": "claude" } }
           ] },
           "profiles": [
-            { "id": "claude", "match": { "process": ["claude.exe"] },
+            { "id": "claude", "match": { "process": ["claude.exe"] }, "focusInput": { "uia": { "controlType": "Edit" } },
               "bindings": [ { "input": "focusKey", "action": { "type": "focusInput" } } ] }
           ]
         }
