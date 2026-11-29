@@ -22,6 +22,16 @@ internal static class ClaudeHooksFile
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    /// <summary>Whether the app's hooks are there and carry this port and token (#66).</summary>
+    public static HooksFileState State(int port, string token)
+    {
+        try { return File.Exists(SettingsPath) ? HooksInstaller.StateOf(File.ReadAllText(SettingsPath), port, token) : HooksFileState.NotInstalled; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return HooksFileState.NotInstalled; }
+    }
+
+    /// <summary>Write the app's hooks again with this port and token. Only for hooks the owner already installed (D-036).</summary>
+    public static string? Repair(int port, string token) => Change(text => HooksInstaller.Install(text, port, token), "repair");
+
     /// <summary>Returns null when done, or the problem.</summary>
     public static string? Install(int port, string token) => Change(text => HooksInstaller.Install(text, port, token), "install");
 

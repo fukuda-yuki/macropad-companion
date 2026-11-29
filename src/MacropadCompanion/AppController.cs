@@ -392,12 +392,37 @@ internal sealed class AppController : IDisposable
         hooks?.Dispose();
         hooks = new HookServer(port, hookToken, post);
         hooks.Received += OnHookEvent;
+        hooks.Refused += OnHookRefused;
         if (hooks.Start() is string problem)
         {
             hooks.Dispose();
             hooks = null;
             Notice?.Invoke(problem, true);
+            return;
         }
+        RepairHooksFile();
+    }
+
+    long lastRepairCheckMs = long.MinValue;
+
+    /// <summary>
+    /// The hooks in Claude's settings.json carry another token or port, for example the token of a copy of the app
+    /// that ran inside Claude Desktop (#66). Write them again with ours, so Claude's events are taken (D-036).
+    /// Hooks the owner did not install are never added.
+    /// </summary>
+    void RepairHooksFile()
+    {
+        lastRepairCheckMs = Environment.TickCount64;
+        (int port, string token) = HookAddress;
+        if (ClaudeHooksFile.State(port, token) != HooksFileState.Stale) return;
+        if (ClaudeHooksFile.Repair(port, token) is string problem) Notice?.Invoke(problem, true);
+        else Notice?.Invoke("Claude の知らせの設定（settings.json）の合言葉が古かったので、今の合言葉に直しました。", false);
+    }
+
+    void OnHookRefused(string reason)
+    {
+        // A wrong token: settings.json may have changed while the app ran. Look again, at most once a minute.
+        if (reason == "token" && Environment.TickCount64 - lastRepairCheckMs >= 60_000) RepairHooksFile();
     }
 
     void OnHookEvent(HookEvent e, HookServer.PermissionWait? wait)

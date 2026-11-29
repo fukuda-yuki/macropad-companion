@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 
 namespace MacropadCompanion.Core.Status;
 
+/// <summary>Whether settings.json has the app's hooks, and whether they still carry this port and token.</summary>
+public enum HooksFileState { NotInstalled, Current, Stale }
+
 /// <summary>
 /// Adds the app's hooks to the text of Claude Code's settings.json, or takes them out (research 05, chapter 4.3;
 /// requirement 07, chapter 4.3). Other hooks and settings stay as they are. The app's own hooks are known by
@@ -38,7 +41,7 @@ public static class HooksInstaller
                 ["hooks"] = new JsonArray(new JsonObject
                 {
                     ["type"] = "http",
-                    ["url"] = $"http://127.0.0.1:{port}{HookProtocol.PathPrefix}{name}",
+                    ["url"] = UrlOf(port, name),
                     // A permission waits for the pad (#54); the others must never hold Claude up.
                     ["timeout"] = name == "PermissionRequest" ? 600 : 3,
                     ["headers"] = new JsonObject { [HookProtocol.TokenHeader] = token },
@@ -56,6 +59,32 @@ public static class HooksInstaller
         Remove(root);
         return (Write(root), null);
     }
+
+    /// <summary>
+    /// Stale when the app's hooks are there but one of them has another port or token, or an event is missing
+    /// (#66: a copy of the app started inside Claude Desktop saved its token in another folder).
+    /// </summary>
+    public static HooksFileState StateOf(string? current, int port, string token)
+    {
+        if (!IsInstalled(current)) return HooksFileState.NotInstalled;
+        (JsonObject? root, _) = Parse(current);
+        if (root?["hooks"] is not JsonObject hooks) return HooksFileState.Stale;
+        var found = new HashSet<string>();
+        foreach ((string name, JsonNode? groups) in hooks)
+        {
+            if (groups is not JsonArray list) continue;
+            foreach (JsonNode? h in list.SelectMany(g => g?["hooks"] as JsonArray ?? []).Where(IsOurs))
+            {
+                string? url = (string?)h!["url"];
+                string? given = h["headers"]?[HookProtocol.TokenHeader] is JsonValue v && v.TryGetValue(out string? t) ? t : null;
+                if (url != UrlOf(port, name) || given != token) return HooksFileState.Stale;
+                found.Add(name);
+            }
+        }
+        return HookProtocol.Events.All(found.Contains) ? HooksFileState.Current : HooksFileState.Stale;
+    }
+
+    static string UrlOf(int port, string name) => $"http://127.0.0.1:{port}{HookProtocol.PathPrefix}{name}";
 
     /// <summary>True when the text has the app's hooks.</summary>
     public static bool IsInstalled(string? current) => current is not null && current.Contains(Marker, StringComparison.Ordinal);
