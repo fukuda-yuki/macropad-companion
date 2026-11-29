@@ -85,7 +85,7 @@
 | 承認は hooks への応答で返す。時間切れは拒否。「常に許可」は既定では割り当てない。→ #5 で「時間切れでも拒否しない」に変えた（D-011、[05 の 1.5](05-agent-status.md#15-承認を返すpermissionrequest)） | agentsd | #5、#13 |
 | hooks を入れるときは、ほかのツールの設定を残し、外すときは自分の分だけを消す。→ #15 で入れ方と外し方を決めた（[要件 07 の 4.3](../requirements/07-build-and-release.md#43-hooks-を入れる外す)） | OpenMicro、agentsd | #5、#15 |
 | hooks が入っているか、常駐アプリが動いているかを点検して、だめなら知らせる | streamdeck-claude、ClaudeMicro の失敗談 | #13、#14 |
-| 状態ごとに色を決める（白・青・緑・黄・赤） | Codex Micro、agentsd | #13 |
+| 状態ごとに色を決める（白・青・緑・黄・赤）。→ #13 で、考え中は青、許可待ちと入力待ちは黄、完了は緑、エラーは赤にし、待機ではパッドを元の照明に戻すことにした（[要件 05 の 2.1](../requirements/05-status-and-approval.md#21-状態の種類と色)） | Codex Micro、agentsd | #13 |
 | 2 回押しや長押しは常駐アプリの側で判定する | Codex Micro | #6、#10 |
 | UI Automation では、ボタンを名前で探して押す。見つからなければ勝手に動かず、止まって知らせる | Claude-Dictate-Hotkey | #3、#7、#14 |
 | 偽のエージェントで、端から端まで自動でテストする。→ #15 で、偽のエージェントと偽の対象アプリを GitHub Actions の Windows で動かすことにした。画面の要るテストが動くかは M2 で確かめる（[要件 07 の 5 章](../requirements/07-build-and-release.md#5-自動で確かめる範囲)） | agentsd | #15 |
