@@ -56,7 +56,7 @@ param(
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$ScriptVersion = '0.2.0'
+$ScriptVersion = '0.3.0'
 
 # PowerShell 5.1 does not expand \u escapes in strings. Expand them here.
 function Expand-U([string]$s) { return [regex]::Replace($s, '\\u([0-9a-fA-F]{4})', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) }) }
@@ -333,10 +333,10 @@ function Wait-MenuItems($window, [int]$procId, [int]$before, [int]$timeoutMs) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     do {
         $items = @(Get-MenuItems $window $procId)
-        if ($items.Count -gt $before) { return , $items }
+        if ($items.Count -gt $before) { return $items }
         Start-Sleep -Milliseconds 150
     } while ($sw.ElapsedMilliseconds -lt $timeoutMs)
-    return , @()
+    return
 }
 
 # ---------------------------------------------------------------- app discovery
@@ -466,7 +466,7 @@ function Open-ClaudeModelMenu([string]$s) {
     $before = @{}; foreach ($e in @($ClaudeEl.FindAll($Scope::Descendants, $TrueCond))) { $before[(RidOf $e)] = 1 }
     $how = Invoke-El $parts.Model
     Say $s ("opened the model button with {0}: {1}" -f $how, (Describe $parts.Model))
-    $items = Wait-MenuItems $ClaudeEl $Claude.Pid $baseline 2500
+    $items = @(Wait-MenuItems $ClaudeEl $Claude.Pid $baseline 2500)
     if ($items.Count -eq 0) {
         Start-Sleep -Milliseconds 500
         $new = @($ClaudeEl.FindAll($Scope::Descendants, $TrueCond) | Where-Object { -not $before.ContainsKey((RidOf $_)) })
@@ -489,11 +489,23 @@ function Expand-EffortSubmenu([string]$s, $menu) {
     $sub = $items | Where-Object { (Get-Prop $_ 'Name') -match '(?i)effort|reason|thinking|\u63a8\u8ad6|\u601d\u8003|\u8003\u3048|\u30a8\u30d5\u30a9\u30fc\u30c8' } | Select-Object -First 1
     if (-not $sub) { return [pscustomobject]@{ All = $items; Effort = $direct } }
     $before = @{}; foreach ($i in $items) { $before[(RidOf $i)] = 1 }
+    $treeBefore = @{}; foreach ($e in @($ClaudeEl.FindAll($Scope::Descendants, $TrueCond))) { $treeBefore[(RidOf $e)] = 1 }
     $how = Invoke-El $sub
     Say $s ("opened the submenu {0} with {1}" -f (Describe $sub), $how)
     $more = @(Wait-MenuItems $ClaudeEl $Claude.Pid $items.Count 2000)
+    if ($more.Count -eq 0) { $more = $items }
     $new = @($more | Where-Object { -not $before.ContainsKey((RidOf $_)) })
+    Say $s ("submenu now: {0}; new menu items: {1}" -f (Describe $sub), $new.Count)
     Show-Items $s $new
+    if ($new.Count -lt 2) {
+        # The submenu did not add menu items. Show every new element, of any type.
+        Start-Sleep -Milliseconds 300
+        $newAny = @($ClaudeEl.FindAll($Scope::Descendants, $TrueCond) | Where-Object { -not $treeBefore.ContainsKey((RidOf $_)) })
+        Say $s ("new elements of any type after opening the submenu: {0}" -f $newAny.Count)
+        foreach ($n in ($newAny | Select-Object -First 40)) { Say $s ('  new: ' + (Describe $n)) }
+        $cand = @($newAny | Where-Object { (Get-Prop $_ 'IsEnabled') -and ((Get-Pattern $_ ([System.Windows.Automation.InvokePattern]::Pattern)) -or (Get-Pattern $_ ([System.Windows.Automation.SelectionItemPattern]::Pattern)) -or (Get-Pattern $_ ([System.Windows.Automation.TogglePattern]::Pattern))) -and (Get-Prop $_ 'Name') -match $EffortItemPattern })
+        if ($cand.Count -ge 2) { $new = $cand }
+    }
     $eff = if ($new.Count -ge 2) { $new } else { @(Get-EffortItems $more) }
     return [pscustomobject]@{ All = $more; Effort = $eff }
 }
@@ -526,7 +538,7 @@ function Step-ClaudeKeys {
         $baseline = @(Get-MenuItems $ClaudeEl $Claude.Pid).Count
         if ($baseline -gt 0) { Result $s 'skip' ("{0}: a menu is already open ({1} items); not testing" -f $k[0], $baseline); continue }
         [void][McAct]::Chord(@([uint16]0x11, [uint16]0x10), [uint16]$k[1])
-        $items = Wait-MenuItems $ClaudeEl $Claude.Pid $baseline 2000
+        $items = @(Wait-MenuItems $ClaudeEl $Claude.Pid $baseline 2000)
         if ($items.Count -gt 0) {
             Show-Items $s $items
             $closed = Close-Menu $s $ClaudeEl $Claude.Pid $baseline $parts.Model $Claude.Hwnd
@@ -862,7 +874,7 @@ function Step-CopilotEffort {
     # 4. The menu of the model button (Ctrl+Shift+E): can effort be chosen directly?
     $baseline = @(Get-MenuItems $CopilotEl $Copilot.Pid).Count
     $how = Invoke-El (Get-CopilotParts).Model
-    $items = Wait-MenuItems $CopilotEl $Copilot.Pid $baseline 2000
+    $items = @(Wait-MenuItems $CopilotEl $Copilot.Pid $baseline 2000)
     if ($items.Count -eq 0) {
         $opts = @(Find-ByType $CopilotEl $CT::ListItem) + @(Find-ByType $CopilotEl $CT::RadioButton)
         Say $s ("model button opened with {0}; no menu items; list items/radio buttons visible: {1}" -f $how, $opts.Count)
