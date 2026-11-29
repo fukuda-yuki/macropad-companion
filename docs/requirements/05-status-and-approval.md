@@ -60,7 +60,7 @@
 - セッションは、Claude は `session_id`、Copilot は `sessionId` で分ける（#5 の調査の 5 章）。
 - パッドとアイコンは、すべてのセッションの中で、いちばん急ぐ状態を出す。急ぐ順: 許可待ち、入力待ち、エラー、完了、考え中、待機。
   - 許可待ちと入力待ちは、Claude や Copilot が先に進めない。エラーは止まっている。完了は知らせるだけでよい。この順に急ぐ。
-- アイコンにマウスを置くと、数を出す。例: `許可待ち 1・考え中 2`。アイコンの説明に入る文字の数には上限があるので（.NET Framework では 63 文字、推測）、セッションごとの中身はメニューに出す。
+- アイコンにマウスを置くと、数を出す。例: `許可待ち 1・考え中 2`。アイコンの説明に入る文字の数には上限があるので（.NET 6 以降は 127 文字。.NET Framework では 63 文字だった。公式、[NotifyIcon.Text の上限](https://learn.microsoft.com/en-us/dotnet/core/compatibility/windows-forms/6.0/notifyicon-text-max-text-length-increased)）、セッションごとの中身はメニューに出す。
 - タスクトレイのメニューに、セッションごとに「アプリ、名前、状態」を並べる。名前は、自分で付けた名前（`session_title`）か、作業フォルダの名前（#5 の調査の 5 章）。
   - 選ぶと、そのアプリを前に出す（要件 03 の 3 章）。Desktop の中のどのセッションを開くかまでは選べない（#3 で調べる）。
 
@@ -95,7 +95,7 @@
 
 ### 3.3 タスクトレイのアイコン
 
-- 色の丸の絵を、常駐アプリの中で描く。画像のファイルを持たないので、exe 1 つのまま（D-007）。
+- 色の丸の絵を、常駐アプリの中で描く。画像のファイルを持たないので、exe 1 つのまま（D-018）。
 - 2.1 の「!」と「×」を重ねる。
 
 ### 3.4 Windows の通知
@@ -282,3 +282,4 @@
 |---|---|
 | Claude Code の hooks の公式リファレンス（#5 の調査の出典） | https://code.claude.com/docs/en/hooks |
 | #13 の本文 | https://github.com/fukuda-yuki/macropad-companion/issues/13 |
+| NotifyIcon.Text の上限（.NET 6 で 127 文字に） | https://learn.microsoft.com/en-us/dotnet/core/compatibility/windows-forms/6.0/notifyicon-text-max-text-length-increased |
