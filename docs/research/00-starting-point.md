@@ -73,8 +73,8 @@
 
 - Desktop は CLI と同じ設定ファイルを読む、と公式にあります（`permissions.defaultMode` の説明の中）。`~/.claude/settings.json` の `env` はローカルのセッションに効きます（公式）。
 - hooks は、ターミナル、IDE の拡張、Desktop アプリ、クラウドのセッションで同じように動く、と hooks の公式リファレンスにあります（[公式 hooks](https://code.claude.com/docs/en/hooks)）。手元の PC ではまだ確かめていません。
-- hooks の種類は `command`、`http`、`mcp_tool`、`prompt`、`agent` です。HTTP の hooks は `url`・`headers`・`timeout` などを書き、イベントの JSON が POST で届きます。つながらないときは Claude Code がそのまま続ける（既定）とされていますが、細かい挙動はまだ読み切れていません（公式、一部未確認）。
-- どの hooks にも `session_id`、`transcript_path`、`cwd`、`permission_mode`、`hook_event_name` が届きます。ツールのイベントには推論の強さ（`effort`）も入るという記載がありますが、まだ確かめていません。入っていれば、今の段を知る手がかりになります（#12）。
+- hooks の種類は `command`、`http`、`mcp_tool`、`prompt`、`agent` です。HTTP の hooks は `url`・`headers`・`timeout` などを書き、イベントの JSON が POST で届きます。つながらないときは Claude Code がそのまま続ける（既定）とされていますが、細かい挙動はまだ読み切れていません（公式、一部未確認）。→ #5 で確かめました（[05 の 1.2](05-agent-status.md#12-hooks-の種類と常駐アプリが止まっているときの動き)）。
+- どの hooks にも `session_id`、`transcript_path`、`cwd`、`permission_mode`、`hook_event_name` が届きます。ツールのイベントには推論の強さ（`effort`）も入るという記載がありますが、まだ確かめていません。入っていれば、今の段を知る手がかりになります（#12）。→ #5 で公式に確かめました（[05 の 1.3](05-agent-status.md#13-届く情報)）。
 - 外からセッションを開いたりプロンプトを送ったりする URL スキームや CLI は見つかっていません（未確認）。
 
 ### 3.5 UI Automation
@@ -91,7 +91,7 @@ Anthropic が 2026 年 5 月に公開した、Claude Desktop と Bluetooth（BLE
 - Desktop がスキャンして接続する側で、デバイスは名前が `Claude` で始まる Nordic UART Service（`6e400001-b5a3-f393-e0a9-e50e24dcca9e`）を広告する側です（公式）。
 - やり取りは 1 行に 1 つの JSON です。Desktop からは状態のまとめ（`total`、`running`、`waiting`、`msg`、`entries`、`tokens`、`tokens_today`、判断が必要なときは `prompt` に `id`・`tool`・`hint`）が、変化したときと 10 秒ごとに届きます（公式）。
 - デバイスからは `{"cmd":"permission","id":"…","decision":"once"}` または `"deny"` を返して、1 回だけ許可するか拒否できます。セッションの切り替え、推論の強さ、プロンプトの送信はできません（公式）。
-- 「Nordic UART Service を広告して改行区切りの JSON を読めれば、Arduino、ESP32、nRF52、BLE ドングル付きの Raspberry Pi など何でもよい」とあります（公式）。PC 自身がこのデバイスの役を兼ねられるかは書かれていません（未確認）。
+- 「Nordic UART Service を広告して改行区切りの JSON を読めれば、Arduino、ESP32、nRF52、BLE ドングル付きの Raspberry Pi など何でもよい」とあります（公式）。PC 自身がこのデバイスの役を兼ねられるかは書かれていません（未確認）。→ #5 で調べ、PC だけでは難しい見込みです（[05 の 3 章](05-agent-status.md#3-claude-desktop-buddyble)）。
 
 ## 4. GitHub Copilot App
 
@@ -99,7 +99,7 @@ Anthropic が 2026 年 5 月に公開した、Claude Desktop と Bluetooth（BLE
 
 - Copilot CLI の上に作られたアプリです。macOS・Linux・Windows で動き、セッションごとに git の worktree とブランチを作ります。モードは Interactive・Plan・Autopilot、推論の強さはセッションごとに変えられます（[公式](https://docs.github.com/en/copilot/concepts/agents/github-copilot-app)、[ブログ](https://github.blog/news-insights/product-news/github-copilot-app-the-agent-native-desktop-experience/)）。
 - `copilot app` コマンドでアプリを開き、新しいセッションへのディープリンクを開けます。ディープリンクの説明ページもあります（[CLI リファレンス](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)、[Open with deep links](https://docs.github.com/en/copilot/how-tos/github-copilot-app/open-with-deep-links) は未読）。
-- CLI には hooks と OpenTelemetry での監視があります（[hooks の説明](https://docs.github.com/en/copilot/concepts/customizations/hooks) は未読）。App で同じ hooks が動くかは未確認です。
+- CLI には hooks と OpenTelemetry での監視があります（[hooks の説明](https://docs.github.com/en/copilot/concepts/customizations/hooks) は未読）。App で同じ hooks が動くかは未確認です。→ #5 で調べました（[05 の 2 章](05-agent-status.md#2-github-copilotcli-と-app)）。
 - 設定ファイルは `~/.copilot/settings.json` と、リポジトリの `.github/copilot/settings.json` です（公式）。
 - 公式のスラッシュコマンド一覧ページは、実際のアプリより項目が少ないです（実機で確認済み）。
 
