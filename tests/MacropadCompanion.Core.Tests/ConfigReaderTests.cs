@@ -6,7 +6,7 @@ namespace MacropadCompanion.Core.Tests;
 [TestClass]
 public sealed class ConfigReaderTests
 {
-    const string Minimal = """
+    const string MinimalText = """
         {
           "version": 1,
           "pad": { "inputs": { "focusKey": "F16", "front.claude": "F17" } },
@@ -21,6 +21,9 @@ public sealed class ConfigReaderTests
         """;
 
     static ConfigResult Read(string text) => ConfigReader.Read(text);
+
+    /// <summary>The minimal config with "\n" line ends. Git may check the source out with "\r\n" on Windows.</summary>
+    static readonly string Minimal = MinimalText.ReplaceLineEndings("\n");
 
     static ConfigMessage SingleError(string text)
     {
