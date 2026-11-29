@@ -48,6 +48,18 @@ public sealed class LaunchHostTests
     }
 
     [TestMethod]
+    public void AStartFromWindowsTerminalIsFine()
+    {
+        // Windows Terminal is a Store-style app too, but the programs it starts are ordinary ones.
+        const string Terminal = @"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_1.22.0.0_x64__8wekyb3d8bbwe\WindowsTerminal.exe";
+        var parents = new Dictionary<int, int> { [50] = 51, [51] = 52, [52] = 15, [15] = 1 };
+        string? PathOfWithTerminal(int pid) => pid switch { 51 => @"C:\Program Files\PowerShell\7\pwsh.exe", 52 => Terminal, _ => PathOf(pid) };
+        Assert.AreEqual(Terminal, LaunchHost.PackagedAncestor(50, parents, PathOfWithTerminal));
+        Assert.IsNull(LaunchHost.PackagedAncestor(50, parents, PathOfWithTerminal, LaunchHost.IsClaudeDesktop));
+        Assert.AreEqual(ClaudeDesktop, LaunchHost.PackagedAncestor(10, Parents, PathOf, LaunchHost.IsClaudeDesktop));
+    }
+
+    [TestMethod]
     public void OnlyWindowsAppsCounts()
     {
         Assert.IsTrue(LaunchHost.IsPackaged(ClaudeDesktop));

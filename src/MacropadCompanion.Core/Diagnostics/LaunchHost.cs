@@ -15,18 +15,26 @@ public static class LaunchHost
     /// <param name="self">The id of this process.</param>
     /// <param name="parents">The parent id of each running process.</param>
     /// <param name="pathOf">The program file of a process, or null when it cannot be read.</param>
-    public static string? PackagedAncestor(int self, IReadOnlyDictionary<int, int> parents, Func<int, string?> pathOf)
+    /// <param name="match">Which Store-style apps count; all of them when null.</param>
+    public static string? PackagedAncestor(int self, IReadOnlyDictionary<int, int> parents, Func<int, string?> pathOf,
+        Func<string, bool>? match = null)
     {
         var seen = new HashSet<int> { self };
         int pid = self;
         for (int i = 0; i < MaxDepth && parents.TryGetValue(pid, out int parent) && parent != 0 && seen.Add(parent); i++)
         {
             string? path = pathOf(parent);
-            if (IsPackaged(path)) return path;
+            if (IsPackaged(path) && (match is null || match(path!))) return path;
             pid = parent;
         }
         return null;
     }
+
+    /// <summary>
+    /// True for Claude Desktop. Only Claude Desktop is known to move the files of the programs it starts (#66).
+    /// Other Store-style apps such as Windows Terminal start ordinary programs, so a start from them is fine.
+    /// </summary>
+    public static bool IsClaudeDesktop(string path) => IsPackaged(path) && AppName(path) == "Claude";
 
     /// <summary>
     /// The name to show for a Store-style app: the start of its folder under WindowsApps ("Claude" from
@@ -42,7 +50,10 @@ public static class LaunchHost
             string name = folder.Split('_')[0];
             if (name.Length > 0) return name;
         }
-        return Path.GetFileNameWithoutExtension(path);
+        // Windows paths on any OS (the tests run on Linux too): cut at the last backslash and the last dot.
+        string file = path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
+        int dot = file.LastIndexOf('.');
+        return dot > 0 ? file[..dot] : file;
     }
 
     /// <summary>True for a program installed as a Store-style app (under C:\Program Files\WindowsApps).</summary>

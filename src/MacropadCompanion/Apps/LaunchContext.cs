@@ -14,7 +14,7 @@ internal static class LaunchContext
     /// </summary>
     public static string? PackagedHost()
     {
-        string? path = LaunchHost.PackagedAncestor(Environment.ProcessId, Parents(), ImagePath);
+        string? path = LaunchHost.PackagedAncestor(Environment.ProcessId, Parents(), ImagePath, LaunchHost.IsClaudeDesktop);
         return path is null ? null : LaunchHost.AppName(path);
     }
 
