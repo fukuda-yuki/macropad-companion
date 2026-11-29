@@ -124,7 +124,7 @@ internal sealed class TrayApp : ApplicationContext
             ? $"Claude Code の設定（{path}）から、この常駐アプリの hooks を外します。ほかの hooks と設定はそのままです。外しますか。"
             : $"Claude Code の設定（{path}）に、この常駐アプリへ知らせを送る hooks を足します。" + Environment.NewLine +
               "ほかの hooks と設定はそのままです。変える前のファイルは settings.json.macropad-companion.bak に残します。" + Environment.NewLine +
-              "許可の答えはまだ返しません（画面のカードで答えます）。足しますか。";
+              "許可のカードは、画面でもパッド（F20 を 2 回）でも答えられます。パッドからは 1 回だけの許可しか返しません。足しますか。";
         if (MessageBox.Show(question, "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         (int port, string token) = app.HookAddress;
         string? problem = installed ? Hooks.ClaudeHooksFile.Uninstall() : Hooks.ClaudeHooksFile.Install(port, token);

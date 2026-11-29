@@ -18,7 +18,8 @@ namespace MacropadCompanion;
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
 /// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), dictation (#55),
-/// the status from the hooks and goToWaiting (#53). The other action types come in later issues.
+/// the status from the hooks and goToWaiting (#53),
+/// approve (#54). The other action types come in later issues.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -46,6 +47,8 @@ internal sealed class AppController : IDisposable
     HookServer? hooks;
     readonly System.Windows.Forms.Timer statusTimer = new() { Interval = 1000 };
     (string App, long SinceMs)? frontApp;
+    readonly Approvals approvals = new();
+    readonly Dictionary<long, HookServer.PermissionWait> permissionWaits = [];
     long lastStatusTickMs;
 
     public AppController(ConfigService configService, Action<Action> post)
@@ -183,6 +186,9 @@ internal sealed class AppController : IDisposable
                     break;
                 case SnippetsAction sa:
                     OnSnippets(sa, r.Profile, Record);
+                    break;
+                case ApproveAction aa:
+                    OnApprove(aa, text => Record(text, "approve", null));
                     break;
                 case null when r.Action.Type == "goToWaiting":
                     GoToWaiting(text => Record(text, "goToWaiting", null));
@@ -394,16 +400,79 @@ internal sealed class AppController : IDisposable
         }
     }
 
-    void OnHookEvent(HookEvent e)
+    void OnHookEvent(HookEvent e, HookServer.PermissionWait? wait)
     {
         long now = Environment.TickCount64;
+        // A later event of the session means the permission was answered on the screen: close those requests.
+        foreach (PendingPermission gone in approvals.OnSessionEvent(e.App, e.SessionId, e.EventName))
+            if (permissionWaits.Remove(gone.Id, out HookServer.PermissionWait? w)) w.Answer.TrySetResult("");
         StatusNotice? notice = Status.OnEvent(e, now);
+        if (wait is not null) HoldPermission(e, wait, now);
         AgentState after = Status.Sessions.FirstOrDefault(s => s.App == e.App && s.SessionId == e.SessionId)?.State ?? AgentState.Idle;
         Recent.Add(new InputRecord(DateTimeOffset.Now, "（Claude の知らせ）", e.EventName, PressKind.Press, null, null, "status", after.ToJapanese()));
         Log.Write("status", ("app", e.App), ("event", e.EventName), ("state", after), ("top", Status.Top));
         StatusChanged?.Invoke();
         // No notice while that app is in front: the owner sees it (requirement 05, chapter 3.4).
         if (notice is not null && AppInFront() != notice.Session.App) StatusNoticed?.Invoke(notice);
+    }
+
+    /// <summary>
+    /// Keep a permission open for the pad. Plans and questions are not answered from the pad (requirement 05, chapter 4.5):
+    /// they get "no decision" at once, and Claude asks on the screen.
+    /// </summary>
+    void HoldPermission(HookEvent e, HookServer.PermissionWait wait, long now)
+    {
+        if (e.ToolName is "AskUserQuestion" or "ExitPlanMode")
+        {
+            wait.Answer.TrySetResult("");
+            return;
+        }
+        string name = Status.Sessions.FirstOrDefault(s => s.App == e.App && s.SessionId == e.SessionId)?.Name ?? "名前なし";
+        PendingPermission p = approvals.Add(e, name, now);
+        permissionWaits[p.Id] = wait;
+        wait.Gone = () =>
+        {
+            approvals.Remove(p.Id);
+            permissionWaits.Remove(p.Id);
+        };
+    }
+
+    /// <summary>F20 / F21 (U5): the first press shows what would be answered, the second answers once (requirement 05, chapter 4.3).</summary>
+    void OnApprove(ApproveAction action, Action<string> record)
+    {
+        long now = Environment.TickCount64;
+        IntPtr window = WindowFinder.ForegroundRoot();
+        var open = approvals.Pending.Select(p => (p.App, p.SessionId)).ToHashSet();
+        SessionView? screenOnly = Status.Sessions
+            .Where(s => s.State is AgentState.NeedsPermission or AgentState.NeedsInput && !open.Contains((s.App, s.SessionId)))
+            .OrderBy(s => s.SinceMs).FirstOrDefault();
+        ApproveResult result = approvals.Press(action, now, screenOnly);
+        switch (result)
+        {
+            case ApproveConfirm c:
+                overlay.ShowText(c.Text, window, (int)Approvals.ConfirmMs);
+                record("確認を出しました");
+                break;
+            case ApproveAnswer a:
+                if (permissionWaits.Remove(a.Permission.Id, out HookServer.PermissionWait? w))
+                    w.Answer.TrySetResult(Approvals.ResponseJson(a.Decision));
+                if (a.Decision == ApproveDecision.AllowOnce) Status.OnAnswered(a.Permission.App, a.Permission.SessionId, now);
+                StatusChanged?.Invoke();
+                overlay.ShowText(a.Text, window, 1500);
+                // The tool name only, never the command (D-015).
+                Log.Write("approve", ("decision", a.Decision), ("tool", a.Permission.ToolName));
+                record(a.Text);
+                break;
+            case ApproveOnScreen o:
+                overlay.ShowText(o.Text, window, 2000);
+                BringAppToFront(o.App);
+                record(o.Text);
+                break;
+            default:
+                overlay.ShowText(result.Text, window, 1500);
+                record(result.Text);
+                break;
+        }
     }
 
     /// <summary>The app name of the foreground app ("Claude"), from the profile that matches it.</summary>
@@ -480,6 +549,7 @@ internal sealed class AppController : IDisposable
         effortTimer.Dispose();
         pickerTimer.Dispose();
         statusTimer.Dispose();
+        foreach (HookServer.PermissionWait w in permissionWaits.Values) w.Answer.TrySetResult("");
         hooks?.Dispose();
         state.Dispose();
         overlay.Dispose();
