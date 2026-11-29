@@ -43,6 +43,12 @@ public sealed record Profile(
     /// <summary>How to change the reasoning level, or null when the profile does not say.</summary>
     public EffortConfig? Effort { get; init; }
 
+    /// <summary>
+    /// The send button, or null. It can be pressed only when the input box has text, so it tells whether the box
+    /// was empty without reading the text (D-021). A snippet presses Enter only when the box was empty before.
+    /// </summary>
+    public UiaQuery? SendButton { get; init; }
+
     /// <summary>True when the process name matches. "claude", "claude.exe" and "Claude.EXE" are the same.</summary>
     public bool Matches(string processName)
     {

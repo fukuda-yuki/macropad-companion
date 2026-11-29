@@ -147,7 +147,8 @@
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
       { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
       { "input": "waiting", "action": { "type": "goToWaiting" } },
-      { "input": "snippets", "action": { "type": "snippets" } }
+      // 決まり文句の一覧。出ている間は、ノブ C で選んで押して入れる（01 の 4 章、#52）
+      { "input": "snippets", "action": { "type": "snippets", "prev": "knobC.left", "next": "knobC.right", "choose": "knobC.press" } }
     ]
   },
 
@@ -159,6 +160,8 @@
       "launch": { "appId": "Claude_pzs8sxrjxfjjc!Claude" },   // MSIX なので、版で変わらないアプリの ID で起動する（実機、#49）
       // 名前は画面の言語で変わり、ID は起動のたびに変わるので、種類とクラスで探す（調査 03 の 4.1）
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
+      // 送信ボタンは、入力欄が空のときは押せない。決まり文句のあとに Enter を押してよいかを、これで知る（D-021）
+      "sendButton": { "uia": { "controlType": "Button", "name": "送信" } },
       // 音声入力のキーはなく、「長押しして録音」のボタンを押す（調査 03 の 4.1、U6）
       "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
       "effort": {
@@ -188,6 +191,7 @@
       "launch": { "path": "%LOCALAPPDATA%\\Programs\\GitHub Copilot\\github.exe" },
       // 入力欄は「Message」という名前の Edit（調査 04 の 4.1）。見つからなければ、入力欄の外で文字を打つ（00 の 4.2）
       "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
+      "sendButton": { "uia": { "controlType": "Button", "name": "Send message" } },   // 調査 04 の 4.1
       "effort": {
         "levels": ["high", "xhigh", "max"],   // 仮。モデルで変わる（#36）
         "names": { "high": "High", "xhigh": "Extra High", "max": "Max" },

@@ -14,8 +14,8 @@ public static class ConfigReader
     static readonly string[] RootKeys = ["$schema", "version", "pad", "global", "profiles", "status", "options"];
     static readonly string[] PadKeys = ["name", "inputs", "lighting"];
     static readonly string[] GlobalKeys = ["bindings"];
-    static readonly string[] ProfileKeys = ["id", "name", "match", "launch", "focusInput", "dictation", "effort", "bindings"];
-    static readonly string[] ProfileSections = ["launch", "focusInput", "dictation", "effort"];
+    static readonly string[] ProfileKeys = ["id", "name", "match", "launch", "focusInput", "sendButton", "dictation", "effort", "bindings"];
+    static readonly string[] ProfileSections = ["launch", "focusInput", "sendButton", "dictation", "effort"];
     static readonly string[] MatchKeys = ["process"];
     static readonly string[] BindingKeys = ["input", "on", "action"];
     static readonly string[] OptionKeys = ["doublePressMs", "holdMs", "hooksPort"];
@@ -29,6 +29,7 @@ public static class ConfigReader
     static readonly string[] EffortReadKeys = ["uia", "hooks"];
     static readonly string[] EffortActionKeys = ["type", "step", "set"];
     static readonly string[] BringToFrontKeys = ["type", "profile", "launch", "whenFront"];
+    static readonly string[] SnippetsActionKeys = ["type", "prev", "next", "choose"];
 
     public static ConfigResult Read(string text)
     {
@@ -55,6 +56,7 @@ public static class ConfigReader
         var declared = new HashSet<string>();
         PadConfig? pad = ReadPad(ctx, root, declared);
         IReadOnlyCollection<string> inputs = declared;
+        ctx.Inputs = declared;
 
         var global = new List<Binding>();
         JNode? g = root["global"];
@@ -171,6 +173,7 @@ public static class ConfigReader
         LaunchSpec? launch = sections.TryGetValue("launch", out JNode? l) ? ReadLaunch(ctx, l) : null;
         FocusInputSpec? focus = sections.TryGetValue("focusInput", out JNode? f) ? ReadFocusInput(ctx, f) : null;
         EffortConfig? effort = sections.TryGetValue("effort", out JNode? e) ? ReadEffort(ctx, e) : null;
+        UiaQuery? send = sections.TryGetValue("sendButton", out JNode? sb) ? ReadUiaHolder(ctx, sb, "「sendButton」") : null;
 
         List<Binding> bindings = ReadBindings(ctx, p["bindings"], inputs, allowNullAction: true);
         foreach (Binding b in bindings.Where(b => b.Action?.Details is EffortAction))
@@ -184,7 +187,7 @@ public static class ConfigReader
         foreach (Binding b in bindings.Where(b => b.Action?.Type == "focusInput"))
             if (focus is null && !sections.ContainsKey("focusInput"))
                 ctx.Error(b.Line, $"「focusInput」の割り当てがありますが、プロファイル「{id}」に入力欄の探し方（「focusInput」）がありません。");
-        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch, FocusInput = focus, Effort = effort };
+        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch, FocusInput = focus, Effort = effort, SendButton = send };
     }
 
     static EffortConfig? ReadEffort(Context ctx, JNode e)
@@ -418,6 +421,7 @@ public static class ConfigReader
         {
             "bringToFront" => ReadBringToFront(ctx, a) is { } b ? new ActionSpec(type, a) { Details = b } : null,
             "effort" => ReadEffortAction(ctx, a) is { } e ? new ActionSpec(type, a) { Details = e } : null,
+            "snippets" => ReadSnippetsAction(ctx, a) is { } sn ? new ActionSpec(type, a) { Details = sn } : null,
             _ => new ActionSpec(type, a),
         };
     }
@@ -442,6 +446,28 @@ public static class ConfigReader
             return new EffortAction((int)step.Number, null);
         }
         return new EffortAction(0, set);
+    }
+
+    /// <summary>The inputs that move and choose in the snippet list while it is open (usually the knob).</summary>
+    static SnippetsAction? ReadSnippetsAction(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, SnippetsActionKeys, "「snippets」のアクション");
+        string? Input(string key, string what)
+        {
+            string? name = ctx.RequiredString(a, key, "「snippets」のアクション");
+            if (name is null) return null;
+            if (!ctx.Inputs.Contains(name))
+            {
+                ctx.Error(a[key]!.Line, NameSuggester.WithHint($"{what}の入力「{name}」は「pad」の「inputs」にありません。", name, ctx.Inputs));
+                return null;
+            }
+            return name;
+        }
+        string? prev = Input("prev", "上へ動かす");
+        string? next = Input("next", "下へ動かす");
+        string? choose = Input("choose", "選ぶ");
+        if (prev is null || next is null || choose is null) return null;
+        return new SnippetsAction(prev, next, choose);
     }
 
     static BringToFrontAction? ReadBringToFront(Context ctx, JNode a)
@@ -487,6 +513,8 @@ public static class ConfigReader
 
         /// <summary>bringToFront actions, checked against the profiles after all profiles are read.</summary>
         public List<(BringToFrontAction Action, JNode Node)> BringToFronts { get; } = [];
+        /// <summary>The names in pad.inputs, for actions that name other inputs.</summary>
+        public IReadOnlyCollection<string> Inputs { get; set; } = [];
         public void Error(int line, string text) => errors.Add(new ConfigMessage(FileName, line, text));
         public void Warn(int line, string text) => warnings.Add(new ConfigMessage(FileName, line, text));
         public ConfigResult Result(AppConfig? config) => new(config, errors, warnings);
