@@ -4,6 +4,11 @@
 
 | ID | 日付 | 決めたこと | 理由 |
 |---|---|---|---|
+| D-032 | 2026-11-29 | テストは 3 か所に分ける。判断は Core のテストでクラウドの Linux と Actions で、Windows の部分は偽のエージェントと偽の対象アプリで Actions の `windows-latest` で、本物の Claude と Copilot が要るものは所有者の PC の手順書で確かめる | 判断を Core に集めれば、PC なしで大半を確かめられる。`windows-latest` で画面の要るテストが動くことは #40 で確かめた（[設計 01 の 10 章](design/01-architecture.md#10-テストのしかたd-032)） |
+| D-031 | 2026-11-29 | 設定のファイルは、変更を見張り、300 ミリ秒待ってから読み直す。正しければ丸ごと入れ替え、誤りがあれば前の設定のまま行の番号を付けて知らせる。`config.schema.json` は C# の設定の型から作る | エディタは 1 回の保存で何度か書く。操作の途中で設定が半分だけ変わらないようにする。型とスキーマをずらさない（[設計 01 の 8 章](design/01-architecture.md#8-設定の読み込みとすぐ反映することd-031)） |
+| D-030 | 2026-11-29 | hooks の受け口は `TcpListener` で `127.0.0.1` を待ち、HTTP を自分で読む。`HttpListener` と ASP.NET Core は使わない。ポートは既定 47613（仮）で、設定で変えられる | `TcpListener` は会社の PC で開けた（#31）。`HttpListener` は管理者でないと予約が要ることがあり、ASP.NET Core はデスクトップ用の .NET に入っていない（[設計 01 の 6 章](design/01-architecture.md#6-hooks-の受け口d-030)） |
+| D-029 | 2026-11-29 | 中の係は 3 つ（画面、操作、hooks）。Claude や Copilot への操作は専用のスレッドで 1 つずつ行い、Core の状態は画面の係だけが変える | 操作が同時に走ると文字が混ざる。UI Automation の呼び出しは止まることがあり、画面の係で行うと固まる（[設計 01 の 3 章](design/01-architecture.md#3-係とつなぎ方d-029)） |
+| D-028 | 2026-11-29 | 常駐アプリは、Windows に頼らない判断（Core）と、Windows を操作する部分に分ける。アプリごとの違いは、設定のプロファイルと `AppAdapter` に閉じ込める | PC なしでテストできる範囲を広げる。アプリが更新されて部品の名前が変わっても、設定を直せば使える（[設計 01 の 2 章](design/01-architecture.md#2-部品の一覧)） |
 | D-027 | 2026-11-29 | 決まり文句を入れるときは、前面のアプリの IME を一時的にオフにしてから `KEYEVENTF_UNICODE` で入れ、終わったら元の状態に戻す（仮。Claude と Copilot の入力欄で確かめたら決める） | IME がオンだと、Unicode で送ったカタカナが IME に取られて未確定になった。IME の状態は外から読んで変え、戻せた（実機、[調査 07 の 4.2.1](research/07-windows-automation.md#421-pc-で確かめた結果2026-11-2939)、#39） |
 | D-026 | 2026-11-29 | Claude の推論の強さは、UI Automation でモデルのボタンを開き、「エフォート」の欄の選択肢を名前で選んで変える（要件 04 の A）。`/effort` を打つ形（B）は使わない | 入力欄に触らずに変えられ、選ばれている段も読めた。選んでから 1.4 秒以内に表示が変わった（実機、[調査 03 の 4.2](research/03-claude-desktop.md#42-pc-で操作した結果2026-11-293236)、#36） |
 | D-025 | 2026-11-29 | Windows の部分のテストは、Linux でビルドした exe を GitHub Actions の `windows-latest` で動かして確かめる。Claude や Copilot が要る確かめは PC で行う | `windows-latest` で、ホットキーの登録と受け取り、窓を前に出す、UI Automation がすべて動いた。Linux でビルドした exe もそのまま動いた（実機、[要件 07 の 5 章](requirements/07-build-and-release.md#5-自動で確かめる範囲)、#40） |
