@@ -5,7 +5,7 @@
 - 調べ方: Claude Code の公式ドキュメント（[desktop](https://code.claude.com/docs/en/desktop)、[deep-links](https://code.claude.com/docs/en/deep-links)、[voice-dictation](https://code.claude.com/docs/en/voice-dictation)）と、Claude ヘルプセンターの記事を読んだ。anthropics/claude-code の issue の報告を読んだ。2026-11-29 に、PC で読むだけのスクリプト（[scripts/inspect-apps.ps1](scripts/inspect-apps.ps1)）を動かした（4.1）
 - 確かめた版: Claude Desktop 6.28899.6（Microsoft Store 形式のパッケージ）、中の Claude Code 2.1.330、Windows 11（build 26300）、日本語の画面
 - 状態: 途中。許可カードと停止ボタンが出ているときの画面と、7 章のキーの確認が残っている
-- 前提: D-008（パッドの F13〜F24 を受ける）、D-009（VIA にできることは VIA に任せる）。07 の調査（[PR #18](https://github.com/fukuda-yuki/macropad-companion/pull/18)）と 05 の調査（[PR #17](https://github.com/fukuda-yuki/macropad-companion/pull/17)）を使う。まだ main にないので、ファイルへのリンクにしていない
+- 前提: D-008（パッドの F13〜F24 を受ける）、D-009（VIA にできることは VIA に任せる）。[05 の調査](05-agent-status.md)を使う。07 の調査（[PR #18](https://github.com/fukuda-yuki/macropad-companion/pull/18)）も使う。まだ main にないので、ファイルへのリンクにしていない
 
 ## 結論（許可カードの画面を見るまでは仮）
 
@@ -22,7 +22,7 @@
 | アプリを前に出す（U1） | パッドのキーを受けた直後に `SetForegroundWindow`（07 の 2 章） | 起動していなければ exe を起動する | ホットキーの直後に前に出せるか（01 の 4 章の 5） |
 | 入力欄へ移る（U4） | UI Automation で入力欄（4.1）を探し、カーソルを移す | 入力欄のあたりをクリックする。今の VIA と同じ Ctrl+Tab 2 回 | 入力欄は見えた（実機）。カーソルを移せるか（所有者がいるときに試す） |
 | 推論の強さ（U3） | 入力欄が空のときだけ、`/effort <段>` を送る（[要件 04](https://github.com/fukuda-yuki/macropad-companion/pull/21)）。今の段は、モデルのボタンの表示から読み直す（4.1） | 推論のメニュー（Ctrl+Shift+E） | メニューが開くか（7 章） |
-| 状態を知る（U8） | HTTP の hooks（[05](https://github.com/fukuda-yuki/macropad-companion/pull/17)、D-010） | Claude Desktop Buddy（BLE）。UI Automation で画面の表示を読む | Code タブで hooks が届くか（試しの hooks を足すので、所有者の OK が要る。M2） |
+| 状態を知る（U8） | HTTP の hooks（[05](05-agent-status.md)、D-010） | Claude Desktop Buddy（BLE）。UI Automation で画面の表示を読む | Code タブで hooks が届くか（試しの hooks を足すので、所有者の OK が要る。M2） |
 | 承認（U5） | PermissionRequest の hooks への返事（D-011） | なし。キーでは返さない（2.3） | 許可カードのボタンとキーの表示（7 章の手順） |
 | 許可待ちのセッションへ移る（U9） | 決まっていない。公式のリンクに、今あるセッションを開く形はない（3 章） | サイドバーのセッションのボタンを UI Automation で押す（4.1。推測） | サイドバーは見えた。どのボタンが許可待ちのセッションかを、hooks の情報と結びつけられるか（M2） |
 | 音声入力（U6） | VIA のまま | 常駐アプリが UI Automation で「長押しして録音」のボタンを押す（2.4、4.1） | 設定に音声入力のキーがあるか（7 章の手順） |
@@ -147,7 +147,7 @@ Claude Desktop は `claude://` のリンクを受けます（公式、[Open Clau
 
 | 口 | わかっていること | 詳しく書いた場所 |
 |---|---|---|
-| hooks | Desktop でも同じように動くと公式にある。手元では未確認。所有者の `settings.json` には、すでにほかの hooks が入っている（実機）。常駐アプリが hooks を入れるときは、消さずに足す | 05 の 1 章（PR #17）、[要件 07](https://github.com/fukuda-yuki/macropad-companion/pull/24) の 4 章 |
+| hooks | Desktop でも同じように動くと公式にある。手元では未確認。所有者の `settings.json` には、すでにほかの hooks が入っている（実機）。常駐アプリが hooks を入れるときは、消さずに足す | [05 の 1 章](05-agent-status.md#1-claude-code-の-hooks)、[要件 07](https://github.com/fukuda-yuki/macropad-companion/pull/24) の 4 章 |
 | Claude Desktop Buddy（BLE） | 状態の受け取りと、1 回だけの許可と拒否ができる。開発者モードが要る | 05 の 3 章、[00 の 3.6](00-starting-point.md#36-claude-desktop-buddyble) |
 | リンク（`claude://`） | 新しいセッションは開ける。今あるセッションは開けない | 3 章 |
 | 会社の管理設定 | この PC には、Claude Code の管理設定はなかった（実機。claude.ai の組織から届く設定は、PC からは見えない） | 05 の 6 章、[要件 06](https://github.com/fukuda-yuki/macropad-companion/pull/23) の 4.2 |

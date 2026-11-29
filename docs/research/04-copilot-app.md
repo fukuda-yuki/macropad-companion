@@ -5,7 +5,7 @@
 - 調べ方: GitHub Docs の Copilot App のページ（[Open with deep links](https://docs.github.com/en/copilot/how-tos/github-copilot-app/open-with-deep-links)、[agent sessions](https://docs.github.com/en/copilot/how-tos/github-copilot-app/agent-sessions)）を読んだ。リンクの表の一部は、ページが長いため要約で読んだ。DeepWiki の自動生成のページ（App の変更履歴から作られたもの）も読んだ。2026-11-29 に、PC で読むだけのスクリプト（[scripts/inspect-apps.ps1](scripts/inspect-apps.ps1)）を動かした（4.1）。computer use での確認はこれから（6 章）
 - 確かめた版: GitHub Copilot App 1.5.0、Windows 11（build 26300）、英語の画面
 - 状態: 途中。承認カードと停止ボタンが出ているときの画面と、推論のキーの間隔が残っている
-- 前提: [00 の 4 章](00-starting-point.md#4-github-copilot-app)（v1.5.0 で確かめたキー）。hooks と OpenTelemetry は 05 の調査（[PR #17](https://github.com/fukuda-yuki/macropad-companion/pull/17)）の 2 章。まだ main にないので、ファイルへのリンクにしていない
+- 前提: [00 の 4 章](00-starting-point.md#4-github-copilot-app)（v1.5.0 で確かめたキー）。hooks と OpenTelemetry は [05 の 2 章](05-agent-status.md#2-github-copilotcli-と-app)
 
 ## 結論（承認カードの画面を見るまでは仮）
 

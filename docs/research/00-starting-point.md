@@ -75,7 +75,7 @@
 - hooks は、ターミナル、IDE の拡張、Desktop アプリ、クラウドのセッションで同じように動く、と hooks の公式リファレンスにあります（[公式 hooks](https://code.claude.com/docs/en/hooks)）。手元の PC ではまだ確かめていません。
 - hooks の種類は `command`、`http`、`mcp_tool`、`prompt`、`agent` です。HTTP の hooks は `url`・`headers`・`timeout` などを書き、イベントの JSON が POST で届きます。つながらないときは Claude Code がそのまま続ける（既定）とされていますが、細かい挙動はまだ読み切れていません（公式、一部未確認）。→ #5 で確かめました（[05 の 1.2](05-agent-status.md#12-hooks-の種類と常駐アプリが止まっているときの動き)）。
 - どの hooks にも `session_id`、`transcript_path`、`cwd`、`permission_mode`、`hook_event_name` が届きます。ツールのイベントには推論の強さ（`effort`）も入るという記載がありますが、まだ確かめていません。入っていれば、今の段を知る手がかりになります（#12）。→ #5 で公式に確かめました（[05 の 1.3](05-agent-status.md#13-届く情報)）。
-- 外からセッションを開いたりプロンプトを送ったりする URL スキームや CLI は見つかっていません（未確認）。
+- 外からセッションを開いたりプロンプトを送ったりする URL スキームや CLI は見つかっていません（未確認）。→ #3 で調べました。`claude://` のリンクで新しいセッションは開けますが、書きかけの文と入れ替わるので、常駐アプリでは使いません。今あるセッションを開くリンクはありません（[03 の 3 章](03-claude-desktop.md#3-リンクで開くclaude)）。
 
 ### 3.5 UI Automation
 
@@ -98,7 +98,7 @@ Anthropic が 2026 年 5 月に公開した、Claude Desktop と Bluetooth（BLE
 ### 4.1 公式の情報
 
 - Copilot CLI の上に作られたアプリです。macOS・Linux・Windows で動き、セッションごとに git の worktree とブランチを作ります。モードは Interactive・Plan・Autopilot、推論の強さはセッションごとに変えられます（[公式](https://docs.github.com/en/copilot/concepts/agents/github-copilot-app)、[ブログ](https://github.blog/news-insights/product-news/github-copilot-app-the-agent-native-desktop-experience/)）。
-- `copilot app` コマンドでアプリを開き、新しいセッションへのディープリンクを開けます。ディープリンクの説明ページもあります（[CLI リファレンス](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)、[Open with deep links](https://docs.github.com/en/copilot/how-tos/github-copilot-app/open-with-deep-links) は未読）。
+- `copilot app` コマンドでアプリを開き、新しいセッションへのディープリンクを開けます。ディープリンクの説明ページもあります（[CLI リファレンス](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)、[Open with deep links](https://docs.github.com/en/copilot/how-tos/github-copilot-app/open-with-deep-links) は未読）。→ #4 で読みました。`ghapp://sessions/<ID>` で決まったセッションを開けます（[04 の 3 章](04-copilot-app.md#3-リンクで開くghapp)）。
 - CLI には hooks と OpenTelemetry での監視があります（[hooks の説明](https://docs.github.com/en/copilot/concepts/customizations/hooks) は未読）。App で同じ hooks が動くかは未確認です。→ #5 で調べました（[05 の 2 章](05-agent-status.md#2-github-copilotcli-と-app)）。
 - 設定ファイルは `~/.copilot/settings.json` と、リポジトリの `.github/copilot/settings.json` です（公式）。
 - 公式のスラッシュコマンド一覧ページは、実際のアプリより項目が少ないです（実機で確認済み）。
