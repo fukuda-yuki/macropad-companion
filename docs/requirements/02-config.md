@@ -162,8 +162,8 @@
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       // 送信ボタンは、入力欄が空のときは押せない。決まり文句のあとに Enter を押してよいかを、これで知る（D-021）
       "sendButton": { "uia": { "controlType": "Button", "name": "送信" } },
-      // 音声入力のキーはなく、「長押しして録音」のボタンを押す（調査 03 の 4.1、U6）
-      "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
+      // 音声入力のキーはなく、「長押しして録音」のボタンを押す。録音中は「音声入力を停止」に変わる（調査 03 の 4.1、4.2、U6）
+      "dictation": { "uia": { "controlType": "Button", "name": ["長押しして録音", "音声入力を停止"] } },
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
         "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" },

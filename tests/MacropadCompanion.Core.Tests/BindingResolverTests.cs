@@ -17,7 +17,7 @@ public sealed class BindingResolverTests
             { "input": "b", "on": "double", "action": { "type": "goToWaiting" } }
           ] },
           "profiles": [
-            { "id": "claude", "match": { "process": ["claude.exe"] }, "focusInput": { "uia": { "controlType": "Edit" } }, "bindings": [
+            { "id": "claude", "match": { "process": ["claude.exe"] }, "focusInput": { "uia": { "controlType": "Edit" } }, "dictation": { "uia": { "controlType": "Button" } }, "bindings": [
               { "input": "a", "action": { "type": "focusInput" } },
               { "input": "b", "action": null },
               { "input": "c", "on": "hold", "action": { "type": "dictation" } }
