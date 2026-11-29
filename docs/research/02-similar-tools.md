@@ -82,7 +82,7 @@
 | 状態は hooks で受け、session_id でセッションを分ける | OpenMicro、agentsd | #5、#13 |
 | 失敗は StopFailure と PostToolUseFailure で知る（通知の文面から推測しない） | agentsd | #5、#13 |
 | 承認は hooks への応答で返す。時間切れは拒否。「常に許可」は既定では割り当てない。→ #5 で「時間切れでも拒否しない」に変えた（D-011、[05 の 1.5](05-agent-status.md#15-承認を返すpermissionrequest)） | agentsd | #5、#13 |
-| hooks を入れるときは、ほかのツールの設定を残し、外すときは自分の分だけを消す | OpenMicro、agentsd | #5、#15 |
+| hooks を入れるときは、ほかのツールの設定を残し、外すときは自分の分だけを消す。→ #15 で入れ方と外し方を決めた（[要件 07 の 4.3](../requirements/07-build-and-release.md#43-hooks-を入れる外す)） | OpenMicro、agentsd | #5、#15 |
 | hooks が入っているか、常駐アプリが動いているかを点検して、だめなら知らせる | streamdeck-claude、ClaudeMicro の失敗談 | #13、#14 |
 | 状態ごとに色を決める（白・青・緑・黄・赤） | Codex Micro、agentsd | #13 |
 | 2 回押しや長押しは常駐アプリの側で判定する | Codex Micro | #6、#10 |
