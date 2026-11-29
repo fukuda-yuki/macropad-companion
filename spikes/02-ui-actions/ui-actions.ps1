@@ -48,10 +48,10 @@ param(
     [switch]$AllowDictation,
     [switch]$AllowTyping,
     # Menu item names that are effort levels. Override after reading the log if the default misses.
-    [string]$EffortItemPattern = '(?i)^\s*(low|medium|high|x-?high|extra\s*high|max(imum)?|minimal|none)\b|^\s*(低|中|高|最大|最高|超高)',
+    [string]$EffortItemPattern = '(?i)^\s*(low|medium|high|x-?high|extra\s*high|max(imum)?|minimal|none)\b|^\s*(\u4f4e|\u4e2d|\u9ad8|\u6700\u5927|\u6700\u9ad8|\u8d85\u9ad8)',
     [int[]]$CopilotIntervalsMs = @(1000, 600, 300),
     [int]$WaitChangeMs = 4000,
-    [string]$Snippet = "macropad test: /effort high, abc 123 テスト 確認"
+    [string]$Snippet = "macropad test: /effort high, abc 123 \u30c6\u30b9\u30c8 \u78ba\u8a8d"
 )
 
 Set-StrictMode -Version 2.0
@@ -362,10 +362,10 @@ function Get-ClaudeParts {
     $buttons = @(Find-ByType $ClaudeEl $CT::Button)
     $send = $null; $model = $null; $stop = $null
     if ($inBox) {
-        $send  = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '^(送信|Send)' } | Sort-Object { Distance $_ $inBox } | Select-Object -First 1
-        $model = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '^(モデル|Model)' } | Sort-Object { Distance $_ $inBox } | Select-Object -First 1
+        $send  = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '^(\u9001\u4fe1|Send)' } | Sort-Object { Distance $_ $inBox } | Select-Object -First 1
+        $model = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '^(\u30e2\u30c7\u30eb|Model)' } | Sort-Object { Distance $_ $inBox } | Select-Object -First 1
     }
-    $stop = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '^(停止|Stop)' } | Select-Object -First 1
+    $stop = $buttons | Where-Object { (Get-Prop $_ 'Name') -match '^(\u505c\u6b62|Stop)' } | Select-Object -First 1
     return [pscustomobject]@{ Edits = $edits.Count; Input = $inBox; Send = $send; Model = $model; Stop = $stop }
 }
 function Get-EffortFromName([string]$name) {
@@ -471,7 +471,7 @@ function Get-EffortItems($items) {
 function Expand-EffortSubmenu([string]$s, $menu) {
     # The effort list can sit in a submenu. Expand the first item whose name says effort or reasoning.
     if ((Get-EffortItems $menu.Items).Count -ge 2) { return $menu.Items }
-    $sub = $menu.Items | Where-Object { (Get-Prop $_ 'Name') -match '(?i)effort|reason|thinking|推論|思考|考え' } | Select-Object -First 1
+    $sub = $menu.Items | Where-Object { (Get-Prop $_ 'Name') -match '(?i)effort|reason|thinking|\u63a8\u8ad6|\u601d\u8003|\u8003\u3048' } | Select-Object -First 1
     if (-not $sub) { return $menu.Items }
     $n = @($menu.Items).Count
     $how = Invoke-El $sub
@@ -580,9 +580,9 @@ function Step-ClaudeDictation {
     if (-not (Ensure-Claude $s)) { return }
     $parts = Get-ClaudeParts
     $rec = @(Find-ByType $ClaudeEl $CT::Button) + @(Find-ByType $ClaudeEl $CT::CheckBox) |
-        Where-Object { (Get-Prop $_ 'Name') -match '(?i)録音|record|dictat' -and (Get-Prop $_ 'Name') -notmatch '設定|setting' } |
+        Where-Object { (Get-Prop $_ 'Name') -match '(?i)\u9332\u97f3|record|dictat' -and (Get-Prop $_ 'Name') -notmatch '\u8a2d\u5b9a|setting' } |
         Sort-Object { if ($parts.Input) { Distance $_ $parts.Input } else { 0 } } | Select-Object -First 1
-    $set = @(Find-ByType $ClaudeEl $CT::Button) | Where-Object { (Get-Prop $_ 'Name') -match '(?i)音声入力設定|dictation setting|voice setting' } | Select-Object -First 1
+    $set = @(Find-ByType $ClaudeEl $CT::Button) | Where-Object { (Get-Prop $_ 'Name') -match '(?i)\u97f3\u58f0\u5165\u529b\u8a2d\u5b9a|dictation setting|voice setting' } | Select-Object -First 1
     if ($set) { Say $s ('settings button: ' + (Describe $set)) }
     if (-not $rec) { Result $s 'ng' 'record button not found'; return }
     Say $s ('record button: ' + (Describe $rec))
@@ -591,7 +591,7 @@ function Step-ClaudeDictation {
     $how = Invoke-El $rec
     Start-Sleep -Milliseconds 1500
     $on = Describe $rec
-    $recording = @(Find-ByType $ClaudeEl $CT::Button) | Where-Object { (Get-Prop $_ 'Name') -match '(?i)停止|stop|録音中|recording' } | ForEach-Object { Short (Get-Prop $_ 'Name') 40 }
+    $recording = @(Find-ByType $ClaudeEl $CT::Button) | Where-Object { (Get-Prop $_ 'Name') -match '(?i)\u505c\u6b62|stop|\u9332\u97f3\u4e2d|recording' } | ForEach-Object { Short (Get-Prop $_ 'Name') 40 }
     Say $s ("after {0}: {1}; buttons that look like stop/recording: {2}" -f $how, $on, ($recording -join ' | '))
     [void](Invoke-El $rec)
     Start-Sleep -Milliseconds 1500
