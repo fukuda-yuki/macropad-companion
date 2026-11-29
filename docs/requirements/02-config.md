@@ -1,25 +1,28 @@
-# 02 設定ファイルとカスタマイズの仕組み（案）
+# 02 設定ファイルとカスタマイズの仕組み
 
 - Issue: [#10](https://github.com/fukuda-yuki/macropad-companion/issues/10)
 - 書いた日: 2026-11-29
-- 状態: 案。所有者の確認を待っている
+- 状態: 決定（D-012。MVP の範囲は D-022、設定画面は D-023、置き場所は D-024）
 - 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008（誤検知を避ける約束）、D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)（設定は常駐アプリが受け持つ操作だけにする）、[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)（取り入れるもの）。[#5 の調査](../research/05-agent-status.md)も使う。[#6 の調査](../research/06-pad-and-pc.md)、[#7 の調査](../research/07-windows-automation.md)も使う
 
 ## 結論
 
 1. 設定は、コメントを書ける JSON（JSONC）の 1 つのファイルにする。置き場所は `%APPDATA%\macropad-companion\config.jsonc`。保存したらすぐ反映し、壊れていたら前の設定のまま動いて、どこが悪いかを知らせる。
 2. 中身は「パッド」「共通の割り当て」「プロファイル」「状態の表示」「細かい設定」の 5 つ。割り当ては「入力」と「アクション」の組で書き、プロファイル（前面のアプリごとのまとまり）には、共通の分との違いだけを書く。
-3. 設定画面とプラグインは、MVP では作らないことをすすめる。代わりに、タスクトレイのメニューから、設定を開く・読み直す・直近の入力を見る、ができるようにする。
+3. 常駐アプリの設定画面は、決まり文句の文面だけを変える小さなものにする（D-023）。画面で変えた分は別のファイル（`app-settings.json`）に入れ、手で書く `config.jsonc` は書き換えない。プラグインは作らない。タスクトレイのメニューから、設定を開く・読み直す・フォルダを開く・直近の入力を見る、ができるようにする。
 
 ## 1. 設定に書くもの
 
 - #9 の所有者のコメントのとおり、常駐アプリが受け持つ操作だけを書く。VIA のキー（Esc、Enter、音量、文字のマクロなど）は書かない。
-- MVP で書けないといけないもの（#9 の候補）:
+- MVP で書けないといけないもの（[要件 01](01-use-cases.md) の MVP、D-022）:
+  - U1 と U2: アプリを前に出すキーと、前面のアプリに合わせたプロファイルの切り替え
   - U3: ノブで推論の強さを 1 段ずつ変える
   - U4: 1 キーで入力欄へ移る
-  - U8: 状態を知る（パッドの照明、タスクトレイ）
-  - U1 と U2 の一部: アプリを前に出すキーと、前面のアプリに合わせたプロファイルの切り替え
-  - U5: 承認（MVP に入れる場合）
+  - U5: 承認
+  - U8: 状態を知る（タスクトレイ、Windows の通知、パッドの照明）
+  - U9: 待っているセッションのアプリを前に出す
+  - U12: 決まり文句の一覧を出すキー（文面は設定画面で変える。10 章）
+  - U6（Should）: Claude の音声入力を始める、止める
 - 7 章のサンプルで、これらがすべて書けることを確かめた。
 
 ## 2. ファイルの形式
@@ -42,11 +45,14 @@
 | ファイル | 中身 | 書く人 |
 |---|---|---|
 | `%APPDATA%\macropad-companion\config.jsonc` | 設定 | 所有者（または頼まれたエージェント） |
+| `%APPDATA%\macropad-companion\app-settings.json` | 設定画面で変えた分（いまは決まり文句だけ）。コメントは書けない | 常駐アプリ（設定画面から）。手で直してもよい |
 | `%APPDATA%\macropad-companion\config.schema.json` | エディタの補完のためのスキーマ | 常駐アプリ（起動のたびに、版が違えば書き直す） |
 | `%APPDATA%\macropad-companion\state.json` | 推論の段の覚えなど | 常駐アプリ。手では書かない |
 | `%APPDATA%\macropad-companion\secret.json` | hooks のトークン（#5 の調査の 4.2） | 常駐アプリ。手では書かない |
 | `%LOCALAPPDATA%\macropad-companion\logs\` | 記録 | 常駐アプリ（#14） |
 
+- 設定はすべて `%APPDATA%\macropad-companion\` に置く。PC を替えたときは、このフォルダを写せば同じに使える（D-024、[要件 01 の 5 章](01-use-cases.md#5-pc-を替えるとき)）。記録（`logs`）は写さなくてよい。
+- 設定には、PC ごとに変わる値（ユーザー名の入ったパスなど）を書かない。パスは `%LOCALAPPDATA%` のような環境変数で書き、常駐アプリが読むときに置き換える。
 - トークンを設定と別のファイルにするのは、設定を人に見せたり、このリポジトリにサンプルとして置いたりしても、トークンが漏れないようにするため。
 - MVP では、設定を 1 つのファイルにする。アプリごとに分けたくなったら、ほかのファイルを読み込む書き方を、あとで足す。
 - `$schema` に相対パス（`./config.schema.json`）を書いて VS Code が見つけるかは、書かれていない（未確認）。M2 で確かめる。だめなら、常駐アプリがサンプルを書き出すときに、スキーマのファイルの場所をそのまま書く。
@@ -90,7 +96,10 @@
 | `sendKeys` | キーを送る | `keys`（`"Ctrl+Enter"`。続けて送るなら配列） | 入れる |
 | `typeText` | 文字を入れる。IME に左右されにくい送り方（#7 の調査の 4 章） | `text`、`enter`（最後に Enter を押すか） | 入れる |
 | `sequence` | アクションを順に行う | `steps`（アクションの並び）。`{ "type": "wait", "ms": 100 }` で待つ | 入れる |
-| `approve` | 許可待ちに返事をする（[#5 の調査の 1.5](../research/05-agent-status.md#15-承認を返すpermissionrequest)） | `decision`（`allowOnce` か `deny`）、`confirm`（1 回目は中身を見せ、2 回目で答える。既定は `true`。[要件 05 の 4.3](05-status-and-approval.md#43-押したときの流れclaude)） | U5 を入れたら |
+| `approve` | 許可待ちに返事をする（[#5 の調査の 1.5](../research/05-agent-status.md#15-承認を返すpermissionrequest)） | `decision`（`allowOnce` か `deny`）、`confirm`（1 回目は中身を見せ、2 回目で答える。既定は `true`。[要件 05 の 4.3](05-status-and-approval.md#43-押したときの流れclaude)） | 入れる（U5） |
+| `goToWaiting` | 待っているセッション（許可待ち、入力待ち、完了の順）のアプリを前に出す。Copilot では、できればそのセッションを開く | なし | 入れる（U9） |
+| `snippets` | 決まり文句の一覧を出す。ノブ C で選び、押すと入る（[要件 01 の 4 章](01-use-cases.md#4-決まり文句と常駐アプリの設定画面)） | なし。文面は `app-settings.json` | 入れる（U12） |
+| `dictation` | 音声入力を始める、止める。やり方は、そのプロファイルの `dictation` で決める | なし | Should（U6） |
 | `profile` | プロファイルを固定する、固定をやめる | `mode`（`lock` か `unlock`） | 後回し |
 | `run` | ほかのプログラムを動かす | `path`、`args` | 後回し |
 
@@ -117,7 +126,12 @@
       "focusKey": "F16",
       "front.claude": "F17",
       "front.copilot": "F18",
-      "front.browser": "F19"
+      "front.browser": "F19",
+      "approve": "F20",
+      "deny": "F21",
+      "waiting": "F22",
+      "dictation": "F23",
+      "snippets": "F24"
     },
     // 照明で状態を出すときに使う（#6 の調査の 3.2）
     "lighting": { "type": "via", "vendorId": "0xD010", "productId": "0x1601" }
@@ -128,7 +142,12 @@
     "bindings": [
       { "input": "front.claude", "action": { "type": "bringToFront", "profile": "claude", "launch": true } },
       { "input": "front.copilot", "action": { "type": "bringToFront", "profile": "copilot", "launch": true } },
-      { "input": "front.browser", "action": { "type": "bringToFront", "profile": "browser" } }
+      { "input": "front.browser", "action": { "type": "bringToFront", "profile": "browser" } },
+      // 承認は、どのアプリが前にあっても効くように共通に置く（要件 05 の 4.2）
+      { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
+      { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
+      { "input": "waiting", "action": { "type": "goToWaiting" } },
+      { "input": "snippets", "action": { "type": "snippets" } }
     ]
   },
 
@@ -140,6 +159,8 @@
       "launch": { "path": "<M2 で決める>" },      // 版ごとに置き場所が変わる（調査 03 の 4.1）
       // 名前は画面の言語で変わり、ID は起動のたびに変わるので、種類とクラスで探す（調査 03 の 4.1）
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
+      // 音声入力のキーはなく、「長押しして録音」のボタンを押す（調査 03 の 4.1、U6）
+      "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
         "apply": {
@@ -154,7 +175,8 @@
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
         { "input": "knobC.press", "action": { "type": "effort", "set": "high" } },
-        { "input": "focusKey", "action": { "type": "focusInput" } }
+        { "input": "focusKey", "action": { "type": "focusInput" } },
+        { "input": "dictation", "action": { "type": "dictation" } }
       ]
     },
     {
@@ -202,7 +224,9 @@
 }
 ```
 
-- U5（承認）を MVP に入れるなら、`pad.inputs` に `"approve": "F20"` と `"deny": "F21"` を足し、共通の割り当て（`global`）に `{ "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } }` と、`deny` の同じ形を足す。どのアプリが前にあっても効くように、プロファイルではなく共通に置く（[要件 05 の 4.2](05-status-and-approval.md#42-キー)）。
+- 承認（U5）の許可と拒否は、どのアプリが前にあっても効くように、プロファイルではなく共通に置く（[要件 05 の 4.2](05-status-and-approval.md#42-キー)）。
+- Copilot では、音声入力は VIA の Ctrl+Space のままなので、`dictation` を書かない。F23 は Copilot では何もしない。
+- 「長押しして録音」の名前は、Claude Desktop の画面の言語で変わる。名前で探すのは仮で、M2 の試作で探し方を決める。
 - `focusInput` の `fallback` の `typeToFocus` は、「入力欄の外で文字を打つと入力欄に入る」性質を使うやり方の仮の名前。
 - `className`、`namePrefix`、`nameContains` は、PC で読んだ結果（調査 03 と 04 の 4.1）に合わせて足した探し方の仮の名前。項目の名前は M2 の試作で確かめて決める。
 - 残りの `<…>`（推論のメニューの項目、Copilot の段の並び、起動のしかた）は、調査 03 の 7 章の確認と M2 で埋める。
@@ -210,7 +234,8 @@
 ## 8. 読み込みと、すぐ反映すること
 
 - 起動したときに読む。ファイルがなければ、サンプルを書き出す。書き出しは、一時ファイルに書いてから名前を変える（[調査 02 の 3 章](../research/02-similar-tools.md#3-取り入れるもの)）。
-- 常駐アプリは、所有者の設定ファイルを書き換えない。書くのは、最初のサンプルだけ。
+- 常駐アプリは、`config.jsonc` を書き換えない。書くのは、最初のサンプルだけ。設定画面で変えた分は `app-settings.json` に書く（D-023）。書くときは、一時ファイルに書いてから名前を変え、前のファイルを 1 つ残す。
+- `app-settings.json` も見張り、手で直したら読み直す。
 - ファイルの変更を見張り、保存されたら読み直す。エディタは 1 回の保存で何度か書くことがあるので、少し待ってから読む（推測）。
 - 壊れているとき（形の誤り、知らない項目、足りない項目、ない名前の参照）:
   - 前の設定のまま動く。起動したときから壊れていれば、割り当てなしで動く。
@@ -226,11 +251,26 @@
 
 ## 10. 設定画面とプラグイン
 
-- **設定画面**: MVP では作らない（おすすめ）。代わりに、タスクトレイのメニューに次を置く。
-  - 設定を開く（ふだん使うエディタで開く）
+- **設定画面**: 決まり文句の文面だけを変える小さな画面を作る（D-023、U12）。決まり文句ごとに、名前、文面、入れたあと Enter を押すかを持つ。足す、直す、消す、並べ替える、ができる。保存すると `app-settings.json` に書き、すぐ使われる。
+  - キーの割り当てなどは、MVP では画面で変えない。`config.jsonc` に書く。画面で変えたくなるものが出たら、1 つずつ足す。
+  - `app-settings.json` の形（例）:
+
+```json
+{
+  "version": 1,
+  "snippets": [
+    { "name": "続けて", "text": "続けて", "enter": true },
+    { "name": "日本語で説明", "text": "日本語で説明して", "enter": false }
+  ]
+}
+```
+
+- **タスクトレイのメニュー**:
+  - 設定（上の画面を開く）
+  - 設定ファイルを開く（ふだん使うエディタで `config.jsonc` を開く）
   - 設定を読み直す
-  - 設定のフォルダを開く
-  - 直近の入力を見る: 届いたキー、合った割り当て、その結果を、最近の 20 件ほど並べる小さな画面。割り当てが思ったとおりに動かないときに使う（提案）
+  - 設定のフォルダを開く（PC を替えるときに写す。D-024）
+  - 直近の入力を見る: 届いたキー、合った割り当て、その結果を、最近の 20 件ほど並べる小さな画面。割り当てが思ったとおりに動かないときに使う（U13、Should）
 - **プラグイン**: MVP では持たない（おすすめ）。外のスクリプトを動かす仕組みは、誤検知や社内の審査で不利になりやすく（D-008）、作る量も増える。要るなら、あとで `run` で外のプログラムを呼ぶ形から始める。
 
 ## 11. ほかのパッドで使うとき
@@ -240,19 +280,19 @@
 
 ## 12. 決めたことと、決まっていないこと
 
-決めたこと（中の作りの話なので、こちらで決めた。D-012）:
+決めたこと（D-012 は中の作りの話なので、こちらで決めた。D-022〜D-024 は所有者の方針に合わせた）:
 
 - 形式は JSONC の 1 ファイル。置き場所は `%APPDATA%\macropad-companion\config.jsonc`。トークンは別のファイル
 - 保存したらすぐ反映する。壊れていたら前の設定のまま動き、ファイルは書き換えない
 - 中の検証は自分で書き、JSON Schema はエディタのためだけに使う
+- 設定画面は決まり文句だけ。画面で変えた分は `app-settings.json` に入れる（D-023）。プラグインは作らない
+- 設定は 1 つのフォルダにまとめ、写せば別の PC で使える（D-024）
+- 「直近の入力を見る」画面は Should（D-022 の U13）
 
 決まっていないこと:
 
-- 設定画面とプラグインを MVP に入れないこと。MVP の範囲の話なので、所有者が決める。おすすめは入れないこと（#9 のコメントの「対象を絞る」に合う）
-- 「直近の入力を見る」画面を MVP に入れるか（提案）
-- アプリごとの値（プロセス名、起動のしかた、入力欄の探し方）: #3、#4
-- 推論の強さの変え方の書き方: #12
-- 状態の表示の書き方: #13
+- アプリごとの値のうち、まだ確かめていないもの（Claude の起動のしかた、推論のメニューの項目、Copilot の段の並び）: #3 と M2
+- 部品の探し方の項目の名前（`className`、`namePrefix` など）: M2 の試作で決める
 - `.jsonc` と `$schema` の相対パスを VS Code が扱えるか: M2 で確かめる
 
 ## 13. ほかの Issue に回すこと
