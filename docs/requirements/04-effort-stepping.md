@@ -197,48 +197,46 @@ hooks の段は、メインの会話のイベントだけを使う。サブエ�
 
 | 項目 | 中身 | 省いたとき |
 |---|---|---|
-| `levels` | 段の並び | 省けない |
+| `levels` | 段の並び（2 つ以上） | 省けない |
+| `names` | 画面に出る段の名前（例: `"xhigh": "超高"`）。メニューの選択肢と、ボタンの名前から段を読むときに使う | 段の名前そのもの |
 | `ends` | 端の動き。`"stop"`（止まる）か `"wrap"`（一周する） | `"stop"` |
-| `settleMs` | 最後に回してから変えるまでの時間（ミリ秒） | `300` |
-| `apply` | 変え方。`menu`（5.1 の A）、`command`（5.1 の B）、`stepKeys`（5.2） | 省けない |
-| `read` | 読み方。`hooks`（Claude だけ）と `uia`（画面の部品の名前） | 読まない |
+| `settleMs` | 最後に回してから変えるまでの時間（ミリ秒、0〜3000） | `300` |
+| `apply` | 変え方。`menu`（5.1 の A）か `stepKeys`（5.2）。`command`（5.1 の B）は作っていない | 省けない |
+| `read` | 読み方。`uia` に、段が名前の最後に出る部品の探し方を書く。`hooks` は #53 で使う | 読まない |
 
-Claude のプロファイルの `effort`:
+作るときに決めた形（#51）。Claude のプロファイルの `effort`:
 
 ```jsonc
 {
   "levels": ["low", "medium", "high", "xhigh", "max"],
+  "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" },
   "apply": {
     "type": "menu",              // A: 推論のメニューで選ぶ（D-026）
     // モデルのボタンを UI Automation で開く。キーは使わない（調査 03 の 4.2）
     "open": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } },
     "submenu": { "uia": { "controlType": "MenuItem", "namePrefix": "エフォート" } },
-    // 選択肢の名前の最初の語で探す。「中 おすすめ」のように後ろに説明が付く
-    "items": { "controlType": "RadioButton", "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" } }
+    // 選択肢は、名前の最初の語が names の名前と同じもの。「中 おすすめ」のように後ろに説明が付く
+    "items": { "controlType": "RadioButton" }
   },
-  // B にするなら: "apply": { "type": "command", "text": "/effort {level}" }
-  // B は、入力欄が空とわかったときだけ打つ。空でなければ打たない
-  "read": {
-    "hooks": true,
-    // メニューで selected の選択肢を読む。メニューを開かないときは、モデルのボタンの名前の最後の語
-    "uia": { "selected": "RadioButton", "buttonLastWord": true }
-  }
+  // モデルのボタンの名前「モデル：<モデル> <段>」の最後の語で読む
+  "read": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
 }
 ```
 
-Copilot のプロファイルの `effort`:
+Copilot のプロファイルの `effort`（段の並びは仮。#36 の残りを PC で確かめる）:
 
 ```jsonc
 {
-  // 並びはモデルで変わる（あるモデルでは High / Extra High / Max の 3 つだった。調査 04 の 4.2）
-  "levels": "<#36 で確かめる。メニューから読む案もある>",
+  "levels": ["high", "xhigh", "max"],
+  "names": { "high": "High", "xhigh": "Extra High", "max": "Max" },
   "apply": {
     "type": "stepKeys",          // 1 段ずつキーを送る
     "down": "Ctrl+Shift+8",
     "up": "Ctrl+Shift+9",
-    "waitMs": 2000               // 1 段ごとに、表示が変わるのを待つ上限。#36 で測る
+    "waitMs": 2000               // 1 段ごとに、表示が変わるのを待つ上限
   },
-  "read": { "uia": "<#36 で確かめる>" }
+  // モデルのボタンの名前「<モデル> <段>, model and reasoning, …」の、最初のカンマの前の最後の語で読む
+  "read": { "uia": { "controlType": "Button", "nameContains": "model and reasoning" } }
 }
 ```
 

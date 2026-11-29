@@ -15,7 +15,7 @@ internal sealed class ActionRunner : IDisposable
     readonly Thread thread;
     readonly Action<Action> post;
 
-    sealed record Job(string Name, Func<ActionOutcome> Run, Action<ActionOutcome, long> Done);
+    sealed record Job(string Name, Func<object> Run, Func<string, object> Fail, Action<object, long> Done);
 
     /// <param name="post">Runs an action on the UI thread.</param>
     public ActionRunner(Action<Action> post)
@@ -29,14 +29,18 @@ internal sealed class ActionRunner : IDisposable
 
     /// <summary>Queue an action. <paramref name="done"/> gets the outcome and the time it took, on the UI thread.</summary>
     public void Enqueue(string name, Func<ActionOutcome> run, Action<ActionOutcome, long> done) =>
-        queue.Add(new Job(name, run, done));
+        Enqueue(name, run, ActionOutcome.Failed, done);
+
+    /// <summary>Queue an action with its own result type. <paramref name="fail"/> makes the result for an unexpected error.</summary>
+    public void Enqueue<T>(string name, Func<T> run, Func<string, T> fail, Action<T, long> done) where T : class =>
+        queue.Add(new Job(name, run, text => fail(text), (o, ms) => done((T)o, ms)));
 
     void Loop()
     {
         foreach (Job job in queue.GetConsumingEnumerable())
         {
             var sw = Stopwatch.StartNew();
-            ActionOutcome outcome;
+            object outcome;
             try
             {
                 outcome = job.Run();
@@ -45,7 +49,7 @@ internal sealed class ActionRunner : IDisposable
             {
                 // The type only: the message could hold text from other apps (D-015).
                 Log.Write("action-error", ("action", job.Name), ("type", e.GetType().FullName));
-                outcome = ActionOutcome.Failed($"思わぬ誤りで止まりました（{e.GetType().Name}）");
+                outcome = job.Fail($"思わぬ誤りで止まりました（{e.GetType().Name}）");
             }
             long ms = sw.ElapsedMilliseconds;
             post(() => job.Done(outcome, ms));
