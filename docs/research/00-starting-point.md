@@ -19,10 +19,10 @@
 |---|---|---|
 | 配置 | 4×4 の 16 キーと、ノブ 3 つ（左上の小ノブ A、右上の小ノブ B、右下の大ノブ C）。ノブは押し込める | 実機 |
 | VIA | 4 レイヤー、マクロ 16 個。マクロの中で待ち時間（`{150}` など）が使える | 実機 |
-| USB ID | VID `0xD010` / PID `0x1601`。QMK の `doio/kb16/rev2`（keyboard_name `KB16-01`）と一致する | 実機、[QMK info.json](https://cgit.krebsco.de/qmk_firmware/tree/keyboards/doio/kb16/rev2/info.json) |
+| USB ID | VID `0xD010` / PID `0x1601`。QMK の `doio/kb16/rev2`（keyboard_name `KB16-01`）と一致する。→ #6 で調べたところ、この ID は rev1 と共通の設定にあり、ID だけでは版を見分けられません（[06 の 1 章](06-pad-and-pc.md#1-パッドの中身)） | 実機、[QMK info.json](https://cgit.krebsco.de/qmk_firmware/tree/keyboards/doio/kb16/rev2/info.json) |
 | 中身 | MCU は STM32F103 系（readme では APM32F103CBT6）。キーごとの RGB（rgb_matrix、WS2812）、エンコーダー 3 つ、OLED 画面 | [QMK readme](https://cgit.krebsco.de/qmk_firmware/plain/keyboards/doio/kb16/rev2/readme.md) |
 | マトリクス | 4 行 × 5 列。ノブの押し込みは 4 番（A）、9 番（B）、14 番（C） | 実機（VIA の layout ファイル） |
-| PC から操作できること | VIA の照明の設定（色・明るさ）を PC から変えられるか、OLED に何が出せるか、Raw HID で何ができるか | 未確認 |
+| PC から操作できること | VIA の照明の設定（色・明るさ）を PC から変えられるか、OLED に何が出せるか、Raw HID で何ができるか。→ #6 で調べ、パッド全体の照明は変えられる見込み、OLED とキーごとの色は今のファームウェアでは変えられない、とわかりました（[06 の 3 章](06-pad-and-pc.md#3-pc-からパッドへ)） | 未確認 |
 
 ## 2. VIA だけでやってみてわかった限界
 
