@@ -62,7 +62,7 @@
 ## まだ確かめていないこと
 
 - 実際の exe の大きさ（M2 でビルドして測る）
-- → #15 で、クラウドの Linux でもこの形の exe（`net48` の WinForms、exe 1 つ）をビルドできることを確かめた（実機、[要件 07 の 7 章](../requirements/07-build-and-release.md#7-クラウドの-linux-で作るとき)）。Windows で動くかは M2 で確かめる
+- → #15 で、クラウドの Linux でもこの形の exe（.NET 10 の WinForms、exe 1 つ）をビルドできることを確かめた。試しの exe は約 200 KB だった（実機、[要件 07 の 7 章](../requirements/07-build-and-release.md#7-クラウドの-linux-で作るとき)）。Windows で動くかは M2 で確かめる
 - Defender と SkySea がこの exe をどう扱うか。このセッションでは `Get-MpComputerStatus` と WMI がアクセス拒否で読めなかった（実機）
 - SkySea のアプリ制御の有無と、未署名の exe を実行してよいかの社内ルール
 - `RegisterHotKey` で F13〜F24 がパッドから届くか（[#6](https://github.com/fukuda-yuki/macropad-companion/issues/6)）

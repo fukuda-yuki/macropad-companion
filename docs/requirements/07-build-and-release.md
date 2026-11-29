@@ -3,13 +3,13 @@
 - Issue: [#15](https://github.com/fukuda-yuki/macropad-companion/issues/15)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている。配る形と署名は、所有者が決める（9 章）
-- 前提: D-007、D-008、[08 の技術スタック](../research/08-tech-stack.md)。#5 の調査（hooks の入れ方）、要件 02（設定）、03（プロファイル）、04（推論の強さ）、06（非機能要件）も使う（プルリクエスト #17、#20、#22、#21、#23）。まだ main にないので、リンクにしていない
+- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008、[08 の技術スタック](../research/08-tech-stack.md)。#5 の調査（hooks の入れ方）、要件 02（設定）、03（プロファイル）、04（推論の強さ）、06（非機能要件）も使う（プルリクエスト #17、#20、#22、#21、#23）。まだ main にないので、リンクにしていない
 
 ## 結論
 
 1. ビルドは GitHub Actions（GitHub の上でビルドやテストを自動で動かす仕組み）の Windows の環境で行い、できた exe を GitHub の Releases（配るファイルを置く場所）に置く。配るのは exe 1 つだけにする。署名は MVP ではしない（おすすめ。所有者が決める）。
 2. 入れるときは、exe をフォルダに置いて起動するだけ。hooks とサインインのときの起動は、タスクトレイのメニューで本人が選んだときだけ入れ、外すメニューも持つ。更新は、手で exe を入れ替える。
-3. 確かめる場所は 3 つ。クラウドの Linux（中の判断のテスト）、GitHub Actions の Windows（exe のビルドと Windows の部分のテスト）、所有者の PC（手順書）。クラウドの Linux で .NET Framework 4.8 の exe がビルドできることは、ここで確かめた（実機）。
+3. 確かめる場所は 3 つ。クラウドの Linux（中の判断のテスト）、GitHub Actions の Windows（exe のビルドと Windows の部分のテスト）、所有者の PC（手順書）。クラウドの Linux で .NET 10 の exe 1 つ（約 200 KB）がビルドできることは、ここで確かめた（実機）。
 
 ## 1. MVP を PC に入れて試すまでの流れ
 
@@ -45,24 +45,26 @@
 
 ### 2.2 プロジェクトの形
 
-- SDK 形式のプロジェクトで、`net48`（.NET Framework 4.8）向けにビルドする。ビルドに要る .NET Framework の参照用の部品は、ビルドの道具が自動で取ってくる（実機、7 章）。この部品はビルドのときだけ使い、exe には入らない。
+- SDK 形式のプロジェクトで、.NET 10 の Windows 向け（`net10.0-windows`）にビルドする。WinForms の参照（`UseWindowsForms`）に加えて、UI Automation のクラスのために WPF の参照（`UseWPF`）も足す（[08](../research/08-tech-stack.md)、実機）。Linux でもビルドできるように、`EnableWindowsTargeting` を true にする（公式、[NETSDK1100](https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/netsdk1100)）。ビルドに要る Windows 向けの部品は、ビルドの道具が NuGet（.NET の部品の配布の場所）から自動で取ってくる（実機、7 章）。参照用の部品はビルドのときだけ使い、exe には入らない。
 - exe に入れるもの:
   - アイコンと版の情報（[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)）
-  - マニフェスト（exe の動かし方の宣言）: 管理者の権限を求めない `asInvoker`、モニターごとの拡大率に合わせる `PerMonitorV2`、Windows 10 以降で動くという宣言
-- ふつうにビルドすると、exe の隣に設定ファイル（`.exe.config`）ができる。これは作らない設定（`GenerateSupportedRuntime=false`）にして、exe 1 つにする（実機）。設定ファイルがなくても Windows で動く見込み（推測）。Windows 10 の 2019 年 5 月の更新から、.NET Framework 4.8 が入っているため（[08](../research/08-tech-stack.md#なぜ-net-framework-48-か)）。動くことは M2 で確かめる。
+  - マニフェスト（exe の動かし方の宣言）: 管理者の権限を求めない `asInvoker` と、Windows 10 以降で動くという宣言
+- モニターごとの拡大率（`PerMonitorV2`）は、マニフェストではなく、プロジェクトの設定 `ApplicationHighDpiMode` で決める。起動したときにこの設定を使うコードが自動でできる（公式、[.NET Desktop SDK の設定](https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props-desktop)、実機、7 章）。マニフェストで決める方法は、今は勧められていない（公式、[Windows Forms の高 DPI 対応](https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms)）。
+- exe 1 つにするために、フレームワーク依存（PC に入っている .NET を使う形）の単一ファイルで出力する（`PublishSingleFile=true`、`SelfContained=false`、`RuntimeIdentifier=win-x64`）。動かし方の設定（`runtimeconfig.json`、`deps.json`）も exe の中に入る（公式、[単一ファイル](https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview)）。デバッグ情報も exe の中に入れる（`DebugType=embedded`）。こうすると、出力は exe だけになる（実機、7 章）。.NET Framework のときの設定ファイル（`.exe.config`）も作らない。
+- exe は、PC に入っている .NET 10 のデスクトップ用ランタイムで動く（D-018）。PC にないと起動せず、足りない部品と、入れるためのリンクを出す（公式、[08](../research/08-tech-stack.md)）。
 - 外の部品（ライブラリ）は exe に入れない（08、要件 02 の 9 章）。テストの部品（MSTest）は、テストのプロジェクトだけで使う。
 
 フォルダの分け方:
 
 | 場所 | 中身 | 動く場所 |
 |---|---|---|
-| `src/MacropadCompanion.Core/` | Windows に頼らない判断。設定の読み込みと検証、割り当ての選び方、プロファイルの選び方、推論の段、状態の判定、承認の決まり | どこでも（`netstandard2.0`） |
-| `src/MacropadCompanion/` | Windows の部分。タスクトレイ、`RegisterHotKey`、`SendInput`、UI Automation、hooks の受け口、照明。Core のソースもここで一緒にコンパイルして、exe 1 つにする | Windows（`net48`） |
+| `src/MacropadCompanion.Core/` | Windows に頼らない判断。設定の読み込みと検証、割り当ての選び方、プロファイルの選び方、推論の段、状態の判定、承認の決まり | どこでも（`net10.0`） |
+| `src/MacropadCompanion/` | Windows の部分。タスクトレイ、`RegisterHotKey`、`SendInput`、UI Automation、hooks の受け口、照明。Core は別の DLL のまま参照し、単一ファイルにするときに exe の中へ入る | Windows（`net10.0-windows`） |
 | `tests/MacropadCompanion.Core.Tests/` | Core のテスト | Linux と Windows |
 | `tests/MacropadCompanion.Windows.Tests/` | Windows の部分のテストと、決まりの点検 | Windows |
 | `tests/Fakes/` | 偽のエージェント（決まった hooks の要求を送るプログラム）と、偽の対象アプリ（決まった名前の部品を持つウィンドウ） | Windows |
 
-- Core を別の DLL にせず、ソースごと exe に入れるのは、exe 1 つにするため（D-007）。この形でビルドできることを確かめた（実機）。
+- Core は別の DLL（`net10.0`）にして、ふつうに参照する。単一ファイルにすると Core の DLL も exe の中に入るので、exe 1 つのままになる（実機、7 章）。テストのプロジェクトも、Core をそのまま参照できる。
 
 ### 2.3 版の番号
 
@@ -76,13 +78,13 @@
 
 | 形 | 中身 | 判断 |
 |---|---|---|
-| exe 1 つ | Releases に exe を置く。落として、フォルダに置くだけ | **おすすめ**。入れるものがない（D-007） |
+| exe 1 つ | Releases に exe を置く。落として、フォルダに置くだけ | **おすすめ**。PC に入っている .NET 10 で動くので、ほかに入れるものがない（D-018） |
 | zip | exe を zip に入れて置く | 使わない。開く手間が増えるだけで、守りは増えない（推測） |
 | インストーラー | 入れる場所、スタートメニュー、アンインストールの登録を作る | MVP では作らない。作る量が増える。exe 1 つなら、インストーラーがなくても入れられる |
 | winget | Windows のパッケージの仕組みで配る | MVP では使わない。公開の一覧に載せる手続きが要る |
 | MSIX（Windows のアプリのパッケージ） | Microsoft Store から配ると、署名は無料（公式、[コード署名の選び方](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options)） | MVP では使わない。Store の審査が要る。パッケージのアプリは、`%APPDATA%` に書いたファイルが別の場所に移されることがあり、所有者が設定ファイルを直接開く形と合わない（推測） |
 
-- 予備の手段: 所有者の PC には .NET SDK 10 が入っている（[08](../research/08-tech-stack.md#なぜ-net-framework-48-か)、実機）。会社のネットワークで exe を落とせないときは、PC でソースからビルドする道もある。ただし、PC でコマンドを動かすことになるので、使う前に所有者に確かめる。
+- 予備の手段: 所有者の PC には .NET SDK 10 が入っている（[08](../research/08-tech-stack.md)、実機）。会社のネットワークで exe を落とせないときは、PC でソースからビルドする道もある。ただし、PC でコマンドを動かすことになるので、使う前に所有者に確かめる。
 
 ### 3.2 署名と SmartScreen
 
@@ -118,6 +120,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 - exe を `%LOCALAPPDATA%\Programs\macropad-companion\` に置く（要件 06 の 4.1）。常駐アプリは、自分で自分をほかの場所へ写さない。自分を別の場所へ写して動き続けるプログラムは、ウイルスと同じ動きに見えやすい（推測）。
 - 落としたら、Releases に書いた SHA-256 の値（ファイルの中身から計算する値。同じなら中身も同じ）と、PowerShell の `Get-FileHash` の値が同じかを見る。しなくても使える。
 - 最初に起動したとき、常駐アプリは設定のフォルダとサンプルの設定を作る（要件 02 の 8 章）。
+- PC に .NET 10 のデスクトップ用ランタイムが要る。.NET の SDK に含まれていて、会社の PC には SDK が入っている（所有者、公式、[08](../research/08-tech-stack.md)）。入っていない PC では、exe を起動すると、足りない部品と入れるためのリンクが出る（公式）。その PC で使うかは、所有者と決める（08 の「所有者の指定との違い」）。
 
 ### 4.2 サインインのときの起動
 
@@ -145,6 +148,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 
 - MVP では、常駐アプリは更新を確かめない（D-015）。新しい版を出したら、エージェントが所有者に知らせる。
 - 入れ替え方: タスクトレイのメニューで常駐アプリを終わらせる。同じ場所の exe を、新しいものに入れ替える。起動する。同じ場所なので、設定、hooks、サインインのときの起動は、そのまま使える。
+- .NET 10 の修正（セキュリティの修正など）は、PC の .NET に入る。常駐アプリを作り直さなくても、その修正の上で動く（公式、[08](../research/08-tech-stack.md)）。.NET 10 のサポートは 2028-11-14 まで（公式）。それより前に、新しい版の .NET へ移す。
 - hooks の中身が変わる版では、起動したときに「hooks を入れ直してください」と知らせる。Releases の説明にも書く。
 - 戻すとき: 前の版の exe を Releases から落として、入れ替える。常駐アプリは所有者の設定ファイルを書き換えないので（要件 02 の 8 章）、前の版でも同じ設定を読める。ただし、新しい版で足した項目は、前の版では知らない項目として誤りになる（要件 02 の 8 章）。その項目を消す。
 - 常駐アプリは、自分で自分を書き換えない。
@@ -222,16 +226,21 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 
 エージェントはクラウドの Linux で作業する。Windows の部分をどこまで Linux で扱えるかを、ここで試した。
 
-試した環境: Ubuntu 24.04、.NET SDK 10.0.115（Ubuntu のパッケージ `dotnet-sdk-10.0`）、2026-11-29（実機）。試したプロジェクトは、このリポジトリには入れていない。
+試した環境: Ubuntu 24.04、.NET SDK 10.0.115（Ubuntu のパッケージ `dotnet-sdk-10.0`）、2026-11-29（実機）。2.2 の形の小さなプロジェクト（Core、Windows の部分、2 つのテスト）を作った。試したプロジェクトは、このリポジトリには入れていない。
 
 | 試したこと | 結果 |
 |---|---|
-| `net48` の WinForms の exe を、Linux でビルドする。UI Automation の参照（`UIAutomationClient`、`UIAutomationTypes`）も入れる | できた |
-| .NET Framework の参照用の部品を、自分で入れずに使う | ビルドの道具が自動で取ってきた（`Microsoft.NETFramework.ReferenceAssemblies` 1.0.3） |
-| exe にアイコン、版の情報、マニフェストを入れる | 3 つとも入った。exe の中を読んで確かめた |
-| exe の隣の設定ファイルを作らない | `GenerateSupportedRuntime=false` で、exe だけになった |
-| Core のソースを、exe に一緒にコンパイルする | できた。別の DLL はできなかった |
-| Core のテストを Linux で動かす（MSTest、`net10.0`） | 通った |
+| `net10.0-windows` の WinForms の exe を、Linux でビルドする（`EnableWindowsTargeting=true`） | できた |
+| UI Automation のクラス（`System.Windows.Automation`）を使う | WinForms の参照だけでは、コンパイルが通らなかった。WPF の参照（`UseWPF`）を足すと通った |
+| Windows 向けの部品を、自分で入れずに使う | ビルドの道具が NuGet から自動で取ってきた（参照用の部品 `Microsoft.WindowsDesktop.App.Ref` と、exe のもとになる部品 `Microsoft.NETCore.App.Host.win-x64`） |
+| exe 1 つにまとめる（フレームワーク依存の単一ファイル、`win-x64`） | 出力は exe 1 つだけ（200,846 バイト、約 200 KB） |
+| exe の中身 | アプリの DLL、Core の DLL、`runtimeconfig.json`、`deps.json` の 4 つ。ネイティブの部品はなく、全部を展開する印も立っていない。起動時に展開するものはない |
+| 動かすのに要るもの | `Microsoft.NETCore.App` と `Microsoft.WindowsDesktop.App` の 10.0（.NET 10 のデスクトップ用ランタイム） |
+| exe にアイコン、版の情報、マニフェストを入れる | 3 つとも入った。exe の中を読んで確かめた。画面のアプリとして作られた（コンソールの窓は出ない作り） |
+| モニターごとの拡大率 | `ApplicationHighDpiMode=PerMonitorV2` で、起動時に `SetHighDpiMode(PerMonitorV2)` を呼ぶコードが自動でできた |
+| Core のテストを Linux で動かす（MSTest 4.0.1、`net10.0`） | 通った |
+| Windows の部分のテストのプロジェクト（`net10.0-windows`） | Linux でビルドはできた。動かそうとすると、デスクトップ用ランタイムがないので止まった（予想どおり） |
+| 比べるために、.NET を exe に詰めた形（セルフコンテイン）にする | exe が 164,818,929 バイト（約 165 MB）。WPF のネイティブの DLL が 5 つ、exe の隣に残った。この形は使わない（D-018） |
 | Linux でビルドした exe が、Windows で動くか | 未確認。M2 で、Actions の Windows か PC で確かめる |
 
 - .NET SDK は、Ubuntu のパッケージで入れた。Microsoft の配布の場所（`dot.net`）には、この環境のネットワークの決まりでつながらなかった（実機）。
@@ -252,7 +261,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 決めたこと（中の作りの話なので、こちらで決めた。D-016）:
 
 - ビルドとテストは、GitHub Actions の Windows の環境で行う。Windows に頼らない判断の部分は分けて、クラウドの Linux でもビルドとテストをする
-- 配る exe は 1 つにする。アイコン、版の情報、マニフェストを入れ、exe の隣の設定ファイルは作らない
+- 配る exe は 1 つにする（.NET 10 のフレームワーク依存の単一ファイル。D-018）。アイコン、版の情報、マニフェストを入れ、デバッグ情報も exe に入れて、exe の隣にファイルを置かない
 - 常駐アプリは、自分を写さない、消さない、書き換えない。hooks とサインインのときの起動は、メニューで本人が選んだときだけ入れ、外すメニューも持つ。hooks を手で書く方法は用意しない
 - hooks を入れる前の `settings.json` の写しは、元のファイルの隣に 1 つだけ置く（D-015 の例外）
 - 権限に関わることは、Actions ではなく PC で確かめる
@@ -276,7 +285,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | こと | 決まる条件 |
 |---|---|
 | GitHub の Windows の環境で、画面の要るテストが動くか | M2 で小さく試す |
-| Linux でビルドした exe と、設定ファイルのない exe が、Windows で動くか | M2 |
+| Linux でビルドした exe が、Windows で動くか | M2 |
 | `windows-latest` が今どの Windows か | M2 で Actions を動かすとき |
 
 ## 10. ほかの Issue に回すこと
@@ -295,3 +304,8 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | SmartScreen の評判 | https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation |
 | コード署名の選び方 | https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options |
 | CI でデスクトップのテストを動かした例（報告） | https://sep.com/blog/executing-windows-desktop-app-system-tests-in-ci/ |
+| 単一ファイルの出し方（.NET） | https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview |
+| .NET Desktop SDK の設定（`ApplicationHighDpiMode` など） | https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props-desktop |
+| Windows Forms の高 DPI 対応 | https://learn.microsoft.com/dotnet/desktop/winforms/high-dpi-support-in-windows-forms |
+| NETSDK1100（Linux で Windows 向けにビルドする設定） | https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/netsdk1100 |
+| .NET のサポート期間 | https://dotnet.microsoft.com/en-US/platform/support/policy/dotnet-core |
