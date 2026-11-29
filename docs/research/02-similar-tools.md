@@ -52,6 +52,7 @@
 - **Claude Desktop Buddy**: Desktop が状態のまとめを 10 秒ごとと変化したときに送り、デバイスは `once` か `deny` を返せる。開発者モードが必要で、公式サポート外。[README](https://github.com/anthropics/claude-desktop-buddy)
 - **streamdeck-claude**: 状態を細かく分けている（作業中、サブエージェント、待機、承認待ち、計画の承認待ち、圧縮中、制限中、エラー、完了）。hooks が入っているかを点検するキーがあり、入っていなければ警告を出す。長押しで固まった状態を戻せる。[README](https://github.com/JulienCr/streamdeck-claude)
 - **Claude-Dictate-Hotkey**: UI Automation で Claude Desktop の Dictate ボタンを名前で探して押す。画面の座標はクリックしない。ボタンが見つからないときは音を鳴らして止まる。英語の UI が前提。Ctrl+Space は中国語や日本語の IME の切り替えとぶつかることがある、と書いてある。署名がないので、ウイルス対策ソフトや SmartScreen の警告が出やすい。[README](https://github.com/AweGuider/Claude-Dictate-Hotkey)
+- **doio-kb16-codex-micro**: KB16-01 rev2 用の、QMK をもとにした改造ファームウェア。VIA での割り当てを残したまま、作業の状態のランプと OLED の表示を足している。PC の側の作りは未確認（[06 の 4.2](06-pad-and-pc.md#42-kb16-での公開例)）。[リリースのページ](https://github.com/Shinku-Chen/doio-kb16-codex-micro/releases/tag/v0.7.1-qmk)
 
 ## 2. 汎用のキー割り当てツール
 
