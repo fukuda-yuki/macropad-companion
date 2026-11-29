@@ -142,7 +142,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 - 起動したときに、hooks が入っているか、トークンが合っているか、古い版の中身でないかを確かめる。合わなければ、点検の画面とメニューで知らせる。勝手には書き換えない。
 - 写しには、元のファイルの中身がそのまま入る。元のファイルに秘密の値（環境変数の API キーなど）があれば、写しにも入る。そこで写しは、常駐アプリのフォルダではなく、元のファイルの隣に置く。常駐アプリのフォルダは、困ったときに人に見せることがあるため。これは D-015 の「保存するファイルに中身を書かない」の例外にする。中身を読んで、ほかの場所やログに書くことはしない。
 - 手で書く方法は用意しない。人がトークンを写すと、クリップボードの履歴などに残るおそれがあるため（推測）。
-- Copilot App: #4 で、`%USERPROFILE%\.copilot\hooks\` の hooks が App で動くとわかったら、そこに常駐アプリの分のファイルを 1 つ置く。外すときは、そのファイルを消す。
+- Copilot App: #37 で、`%USERPROFILE%\.copilot\hooks\` の hooks が App で動くとわかったら、そこに常駐アプリの分のファイルを 1 つ置く。外すときは、そのファイルを消す。
 
 ### 4.4 更新する
 
@@ -165,7 +165,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | 場所 | 中身 | アンインストールで |
 |---|---|---|
 | `%USERPROFILE%\.claude\settings.json` の中の自分の hooks | Claude の hooks | 消す |
-| `%USERPROFILE%\.copilot\hooks\` の自分のファイル | Copilot の hooks（#4 で使うと決めたとき） | 消す |
+| `%USERPROFILE%\.copilot\hooks\` の自分のファイル | Copilot の hooks（#37 で使うと決めたとき） | 消す |
 | `HKCU\...\Run` の自分の値 | サインインのときの起動 | 消す |
 | `%APPDATA%\macropad-companion\state.json`、`secret.json` | 推論の段の覚え、トークン | 消す。hooks を外せば、トークンは要らない |
 | `%APPDATA%\macropad-companion\config.jsonc`、`app-settings.json`、`config.schema.json` | 設定と決まり文句 | 聞く。既定は残す |
@@ -210,7 +210,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | 画面の部品 | 偽の対象アプリで、部品が見つからないときに、キーを送らずに止まって知らせるか | 要件 06 の 3.3 |
 | hooks を入れる・外す | 偽の `settings.json` で、ほかのツールの hooks が残るか。壊れたファイルに触らないか。外したあと元に戻るか | 4.3 |
 
-- 画面が要るテスト（ウィンドウへのキーの送信、UI Automation、`RegisterHotKey`）が、GitHub の Windows の環境で動くかはわからない。GitHub の説明には、画面のあるセッションがあるかが書かれていない（公式、2.1）。ほかの CI で、自分で用意した PC に画面のセッションを作ってから、画面のテストを動かした報告はある（報告、[CI でデスクトップのテストを動かした例](https://sep.com/blog/executing-windows-desktop-app-system-tests-in-ci/)）。M2 で小さく試し、動かなければ PC での確認に回す。
+- 画面が要るテスト（ウィンドウへのキーの送信、UI Automation、`RegisterHotKey`）が、GitHub の Windows の環境で動くかはわからない。GitHub の説明には、画面のあるセッションがあるかが書かれていない（公式、2.1）。ほかの CI で、自分で用意した PC に画面のセッションを作ってから、画面のテストを動かした報告はある（報告、[CI でデスクトップのテストを動かした例](https://sep.com/blog/executing-windows-desktop-app-system-tests-in-ci/)）。M2 で小さく試し（#40）、動かなければ PC での確認に回す。
 - Actions は管理者として動くので（2.1）、権限に関わることは PC で確かめる。たとえば、UAC の確認が出ないこと。管理者の権限で動くアプリには、常駐アプリからキーを送れない（#7 の調査の 4.1）。Actions ではすべてが管理者で動くので、この違いが見えない。
 
 ## 6. PC で確かめる
@@ -254,7 +254,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | Core のテストを Linux で動かす（MSTest 4.0.1、`net10.0`） | 通った |
 | Windows の部分のテストのプロジェクト（`net10.0-windows`） | Linux でビルドはできた。動かそうとすると、デスクトップ用ランタイムがないので止まった（予想どおり） |
 | 比べるために、.NET を exe に詰めた形（セルフコンテイン）にする | exe が 164,818,929 バイト（約 165 MB）。WPF のネイティブの DLL が 5 つ、exe の隣に残った。この形は使わない（D-018） |
-| Linux でビルドした exe が、Windows で動くか | 未確認。M2 で、Actions の Windows か PC で確かめる |
+| Linux でビルドした exe が、Windows で動くか | 未確認。M2 で、Actions の Windows か PC で確かめる（#40） |
 
 - .NET SDK は、Ubuntu のパッケージで入れた。Microsoft の配布の場所（`dot.net`）には、この環境のネットワークの決まりでつながらなかった（実機）。
 - Windows でしか動かないテストは、Actions の Windows で動かす。エージェントは、その結果をプルリクエストの確認の欄（チェック）で見る。
@@ -298,13 +298,13 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 
 | こと | 決まる条件 |
 |---|---|
-| GitHub の Windows の環境で、画面の要るテストが動くか | M2 で小さく試す |
-| Linux でビルドした exe が、Windows で動くか | M2 |
+| GitHub の Windows の環境で、画面の要るテストが動くか | #40 |
+| Linux でビルドした exe が、Windows で動くか | #40 |
 | `windows-latest` が今どの Windows か | M2 で Actions を動かすとき |
 
 ## 10. ほかの Issue に回すこと
 
-- #3、#4: Desktop と Copilot App で hooks が動くか。Copilot の hooks のファイルを置く場所
+- #34、#37: Desktop と Copilot App で hooks が動くか。Copilot の hooks のファイルを置く場所（#3、#4 から移した）
 - #9: MVP の範囲。最初の版に入れる機能が決まる
 - #13: 点検の画面に出す状態
 - M2: `pc-checklist.md`、Actions の設定、試しの exe
