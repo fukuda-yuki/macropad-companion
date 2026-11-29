@@ -42,7 +42,7 @@ Anything you can undo, decide yourself and keep moving. When two paths look equa
 
 - Files in this repository, as long as git can restore them
 - Research: read the web, read source code, run the app to check
-- Branches, commits, and pull requests
+- Branches, commits, and pull requests, including merging your own pull requests once the checks pass and there is no conflict. Use a merge commit, so the change can be reverted. The owner allowed this on 2026-11-29 because a merge can be undone. Report each merge in your reply
 - Issues, labels, and milestones in this repository
 - GitHub settings such as branch protection
 - Tools you need, with a note on what you installed
