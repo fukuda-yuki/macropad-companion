@@ -3,7 +3,7 @@
 - Issue: [#9](https://github.com/fukuda-yuki/macropad-companion/issues/9)
 - 書いた日: 2026-11-29
 - 状態: 案。MVP の範囲は所有者が決める（5 章）。決まったら DECISIONS.md に書く
-- 前提: D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)。要件 02〜07 の案（プルリクエスト #20、#22、#21、#25、#23、#24）と、#5〜#7 の調査（#17、#19、#18）を使う。まだ main にないので、リンクにしていない
+- 前提: D-009（VIA にできることは VIA に任せる）、[#9 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/9)。要件 02〜07 の案（プルリクエスト #20、#22、#21、#25、#23、#24）と、#6、#7 の調査（#19、#18）を使う。まだ main にないので、リンクにしていない。[#5 の調査](../research/05-agent-status.md)も使う
 
 ## 結論
 
