@@ -3,7 +3,7 @@
 - Issue: [#12](https://github.com/fukuda-yuki/macropad-companion/issues/12)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている。アプリへの送り方は、PC で確かめるまで仮
-- 前提: U3（[#9](https://github.com/fukuda-yuki/macropad-companion/issues/9)「ノブで推論の強さを 1 段ずつ上げ下げし、今の段が画面でわかる」）、D-001、D-008、D-009、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)。#5、#6、#7 の調査と、設定の要件 02（プルリクエスト #17、#19、#18、#20）も使う。まだ main にないので、リンクにしていない
+- 前提: U3（[#9](https://github.com/fukuda-yuki/macropad-companion/issues/9)「ノブで推論の強さを 1 段ずつ上げ下げし、今の段が画面でわかる」）、D-001、D-008、D-009、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)。[#5 の調査](../research/05-agent-status.md)も使う。#6、#7 の調査と、設定の要件 02（プルリクエスト #19、#18、#20）も使う。まだ main にないので、リンクにしていない
 
 ## 結論
 
