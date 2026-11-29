@@ -19,6 +19,8 @@ public static class ConfigReader
     static readonly string[] MatchKeys = ["process"];
     static readonly string[] BindingKeys = ["input", "on", "action"];
     static readonly string[] OptionKeys = ["doublePressMs", "holdMs", "hooksPort"];
+    static readonly string[] LaunchKeys = ["path", "appId", "args"];
+    static readonly string[] BringToFrontKeys = ["type", "profile", "launch", "whenFront"];
 
     public static ConfigResult Read(string text)
     {
@@ -56,8 +58,10 @@ public static class ConfigReader
 
         var profiles = new List<Profile>();
         JNode? ps = root["profiles"];
+        bool profilesRead = ps is null;
         if (ps is not null && ctx.Expect(ps, JKind.Array, "「profiles」"))
         {
+            profilesRead = true;
             foreach (JNode p in ps.Items)
             {
                 Profile? profile = ReadProfile(ctx, p, inputs);
@@ -72,6 +76,17 @@ public static class ConfigReader
                 }
                 profiles.Add(profile);
             }
+        }
+
+        // When "profiles" itself is wrong, the references cannot be checked; that error is enough.
+        foreach ((BringToFrontAction a, JNode node) in profilesRead ? ctx.BringToFronts : [])
+        {
+            Profile? target = profiles.FirstOrDefault(x => x.Id == a.ProfileId);
+            JNode at = node["profile"]!;
+            if (target is null)
+                ctx.Error(at.Line, NameSuggester.WithHint($"プロファイル「{a.ProfileId}」はありません。", a.ProfileId, profiles.Select(x => x.Id)));
+            else if (a.Launch && target.Launch is null)
+                ctx.Error(at.Line, $"「launch」が true ですが、プロファイル「{a.ProfileId}」に起動のしかた（「launch」の「path」か「appId」）がありません。");
         }
 
         JNode? status = root["status"];
@@ -145,9 +160,24 @@ public static class ConfigReader
             JNode? s = p[key];
             if (s is not null && ctx.Expect(s, JKind.Object, $"「{key}」")) sections[key] = s;
         }
+        LaunchSpec? launch = sections.TryGetValue("launch", out JNode? l) ? ReadLaunch(ctx, l) : null;
 
         List<Binding> bindings = ReadBindings(ctx, p["bindings"], inputs, allowNullAction: true);
-        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line);
+        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch };
+    }
+
+    static LaunchSpec? ReadLaunch(Context ctx, JNode l)
+    {
+        ctx.CheckKeys(l, LaunchKeys, "「launch」");
+        string? path = ctx.OptionalString(l, "path", "「launch」の「path」");
+        string? appId = ctx.OptionalString(l, "appId", "「launch」の「appId」");
+        string? args = ctx.OptionalString(l, "args", "「launch」の「args」");
+        if (string.IsNullOrWhiteSpace(path) == string.IsNullOrWhiteSpace(appId))
+        {
+            ctx.Error(l.Line, "「launch」には、「path」（exe の場所）か「appId」（アプリの ID）の、どちらか 1 つを書いてください。");
+            return null;
+        }
+        return new LaunchSpec(string.IsNullOrWhiteSpace(path) ? null : path, string.IsNullOrWhiteSpace(appId) ? null : appId, args);
     }
 
     static List<Binding> ReadBindings(Context ctx, JNode? node, IReadOnlyCollection<string> inputs, bool allowNullAction)
@@ -214,7 +244,33 @@ public static class ConfigReader
             ctx.Error(a["type"]!.Line, NameSuggester.WithHint($"「{type}」という種類のアクションはありません。", type, ActionSpec.KnownTypes));
             return null;
         }
-        return new ActionSpec(type, a);
+        return type switch
+        {
+            "bringToFront" => ReadBringToFront(ctx, a) is { } b ? new ActionSpec(type, a) { Details = b } : null,
+            _ => new ActionSpec(type, a),
+        };
+    }
+
+    static BringToFrontAction? ReadBringToFront(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, BringToFrontKeys, "「bringToFront」");
+        string? profile = ctx.RequiredString(a, "profile", "「bringToFront」");
+        bool launch = ctx.OptionalBool(a, "launch", "「launch」") ?? false;
+        WhenFront when = WhenFront.Nothing;
+        JNode? w = a["whenFront"];
+        if (w is not null)
+        {
+            switch (w.Kind == JKind.String ? w.Text : null)
+            {
+                case "nothing": when = WhenFront.Nothing; break;
+                case "nextWindow": when = WhenFront.NextWindow; break;
+                default: ctx.Error(w.Line, "「whenFront」は \"nothing\" か \"nextWindow\" にしてください。"); return null;
+            }
+        }
+        if (profile is null) return null;
+        var result = new BringToFrontAction(profile, launch, when);
+        ctx.BringToFronts.Add((result, a));
+        return result;
     }
 
     static ConfigOptions ReadOptions(Context ctx, JNode? o)
@@ -234,6 +290,9 @@ public static class ConfigReader
         readonly List<ConfigMessage> warnings = [];
 
         public bool HasErrors => errors.Count > 0;
+
+        /// <summary>bringToFront actions, checked against the profiles after all profiles are read.</summary>
+        public List<(BringToFrontAction Action, JNode Node)> BringToFronts { get; } = [];
         public void Error(int line, string text) => errors.Add(new ConfigMessage(FileName, line, text));
         public void Warn(int line, string text) => warnings.Add(new ConfigMessage(FileName, line, text));
         public ConfigResult Result(AppConfig? config) => new(config, errors, warnings);
@@ -266,6 +325,14 @@ public static class ConfigReader
             if (v is null) return null;
             if (v.Kind != JKind.String) { Error(v.Line, $"{what}は文字で書いてください。"); return null; }
             return v.Text;
+        }
+
+        public bool? OptionalBool(JNode obj, string key, string what)
+        {
+            JNode? v = obj[key];
+            if (v is null) return null;
+            if (!v.IsBool) { Error(v.Line, $"{what}は true か false にしてください。"); return null; }
+            return v.Kind == JKind.True;
         }
 
         public int IntInRange(JNode obj, string key, int min, int max, int fallback)

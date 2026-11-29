@@ -1,3 +1,4 @@
+using MacropadCompanion.Actions;
 using MacropadCompanion.Apps;
 using MacropadCompanion.Config;
 using MacropadCompanion.Core.Bindings;
@@ -11,7 +12,8 @@ namespace MacropadCompanion;
 
 /// <summary>
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
-/// Everything here runs on the UI thread (D-029). Actions are not run yet: issue #49 and later add them.
+/// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
+/// Built so far: bringToFront (#49). The other action types come in later issues.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -22,9 +24,14 @@ internal sealed class AppController : IDisposable
     PressDetector? detector;
     AppConfig? config;
 
-    public AppController(ConfigService configService)
+    readonly ActionRunner runner;
+    readonly Action<Action> post;
+
+    public AppController(ConfigService configService, Action<Action> post)
     {
         Config = configService;
+        this.post = post;
+        runner = new ActionRunner(post);
         hotkeys.KeyDown += OnKeyDown;
         pressTimer.Tick += (_, _) => OnPressTimer();
         Config.Loaded += OnConfigLoaded;
@@ -42,6 +49,12 @@ internal sealed class AppController : IDisposable
 
     /// <summary>Hotkey failures changed.</summary>
     public event Action? HotkeysChanged;
+
+    /// <summary>Something the owner should see now (a balloon): the text, and true when it is a failure.</summary>
+    public event Action<string, bool>? Notice;
+
+    /// <summary>The settings in use, or null.</summary>
+    public AppConfig? Current => config;
 
     void OnConfigLoaded(ConfigResult result, bool changed)
     {
@@ -91,23 +104,49 @@ internal sealed class AppController : IDisposable
         {
             string? process = Foreground.ProcessName();
             Resolution r = BindingResolver.Resolve(config, e.Input, e.Kind, process);
-            (string result, string logResult) = r.Source switch
-            {
-                BindingOrigin.None => ("割り当てなし", "no-binding"),
-                BindingOrigin.TurnedOff => ("このアプリでは止めてあります", "turned-off"),
-                _ => ("受け取りました。アクションはまだ作っていません", "not-implemented"),
-            };
             string key = keysOfInputs.TryGetValue(e.Input, out KeyChord? k) ? k.Text : "?";
-            Recent.Add(new InputRecord(DateTimeOffset.Now, e.Input, key, e.Kind, process, r.Profile?.Id, r.Action?.Type, result));
-            // The process name is not written to the log: only safe fields (D-015).
-            Log.Write("input", ("input", e.Input), ("on", e.Kind.ToConfig()), ("profile", r.Profile?.Id),
-                ("source", r.Source), ("action", r.Action?.Type), ("result", logResult));
+            var at = DateTimeOffset.Now;
+            void Record(string result, string logResult, long? ms = null)
+            {
+                Recent.Add(new InputRecord(at, e.Input, key, e.Kind, process, r.Profile?.Id, r.Action?.Type, result));
+                // The process name is not written to the log: only safe fields (D-015).
+                Log.Write("input", ("input", e.Input), ("on", e.Kind.ToConfig()), ("profile", r.Profile?.Id),
+                    ("source", r.Source), ("action", r.Action?.Type), ("result", logResult), ("ms", ms));
+            }
+
+            switch (r.Source)
+            {
+                case BindingOrigin.None: Record("割り当てなし", "no-binding"); continue;
+                case BindingOrigin.TurnedOff: Record("このアプリでは止めてあります", "turned-off"); continue;
+            }
+
+            AppConfig used = config; // an action keeps the settings it started with (D-031)
+            switch (r.Action!.Details)
+            {
+                case BringToFrontAction b:
+                    Profile target = used.Profiles.First(p => p.Id == b.ProfileId);
+                    runner.Enqueue(r.Action.Type,
+                        () => WindowActivator.BringToFront(target, b, text => Notify(text, false)),
+                        (outcome, ms) =>
+                        {
+                            Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                            if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
+                        });
+                    break;
+                default:
+                    Record("受け取りました。このアクションはまだ作っていません", "not-implemented");
+                    break;
+            }
         }
     }
+
+    /// <summary>Raise <see cref="Notice"/> from any thread.</summary>
+    void Notify(string text, bool failure) => post(() => Notice?.Invoke(text, failure));
 
     public void Dispose()
     {
         pressTimer.Dispose();
         hotkeys.Dispose();
+        runner.Dispose();
     }
 }
