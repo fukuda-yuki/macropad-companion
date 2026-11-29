@@ -66,6 +66,7 @@ internal sealed class DiagnosticsWindow : Form
         app.Recent.Changed += RefreshList;
         app.Config.Loaded += OnConfigLoaded;
         app.HotkeysChanged += RefreshProblems;
+        app.SetupChanged += RefreshProblems;
         RefreshList();
         RefreshProblems();
     }
@@ -117,6 +118,7 @@ internal sealed class DiagnosticsWindow : Form
             lines.AddRange(result.Warnings.Select(w => "注意: " + w));
         }
         lines.AddRange(app.HotkeyFailures.Select(f => "キー: " + f.Text));
+        lines.AddRange(app.SetupProblems.Select(p => "注意: " + p));
         problems.Text = lines.Count == 0 ? "問題はありません。" : string.Join(Environment.NewLine, lines);
     }
 
@@ -125,6 +127,7 @@ internal sealed class DiagnosticsWindow : Form
         app.Recent.Changed -= RefreshList;
         app.Config.Loaded -= OnConfigLoaded;
         app.HotkeysChanged -= RefreshProblems;
+        app.SetupChanged -= RefreshProblems;
         base.OnFormClosed(e);
     }
 }

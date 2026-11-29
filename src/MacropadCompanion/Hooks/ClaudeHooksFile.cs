@@ -16,10 +16,11 @@ internal static class ClaudeHooksFile
 
     public static string BackupPath => SettingsPath + ".macropad-companion.bak";
 
-    public static bool IsInstalled()
+    /// <summary>Whether the app's hooks are there, and with this port and token (#66). Unreadable counts as not there.</summary>
+    public static HooksState State(int port, string token)
     {
-        try { return File.Exists(SettingsPath) && HooksInstaller.IsInstalled(File.ReadAllText(SettingsPath)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        try { return File.Exists(SettingsPath) ? HooksInstaller.Check(File.ReadAllText(SettingsPath), port, token) : HooksState.None; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return HooksState.None; }
     }
 
     /// <summary>Returns null when done, or the problem.</summary>

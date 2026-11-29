@@ -100,6 +100,52 @@ internal sealed class AppController : IDisposable
     /// <summary>The settings in use, or null.</summary>
     public AppConfig? Current => config;
 
+    /// <summary>The Store-style app this app was started from, such as "Claude", or null (#66). Read once at start.</summary>
+    public string? StartedFrom { get; } = Apps.LaunchContext.PackagedHost();
+
+    /// <summary>The app's hooks in Claude's settings.json, as last checked. Null before the first check.</summary>
+    public HooksState? HooksFileState { get; private set; }
+
+    /// <summary>The launch host or the hooks state changed.</summary>
+    public event Action? SetupChanged;
+
+    public const string StaleHooksText =
+        "Claude の知らせの合言葉（トークン）が古くなっています。このままでは、Claude の状態も許可の確認も届きません。" +
+        "タスクトレイのアイコンを右クリックして、「Claude の知らせを直す（hooks を入れ直す）」を押してください。";
+
+    /// <summary>What the owner should fix in how the app runs on this PC (#66). Empty when all is fine.</summary>
+    public IReadOnlyList<string> SetupProblems
+    {
+        get
+        {
+            var list = new List<string>();
+            if (StartedFrom is not null) list.Add(StartedFromText(StartedFrom));
+            if (HooksFileState == HooksState.Stale) list.Add(StaleHooksText);
+            return list;
+        }
+    }
+
+    public static string StartedFromText(string host) =>
+        $"このアプリは {host} の中から起動されています。{host} を閉じると、このアプリも止まります。" +
+        "設定とログも、いつもとは別の場所に保存されます。いったん終了して、エクスプローラーかスタートメニューから起動し直してください。";
+
+    /// <summary>
+    /// Read Claude's settings.json again and keep the state of the app's hooks. When they became out of date,
+    /// log it and, with <paramref name="notify"/>, tell the owner. The file is not changed here: only the owner
+    /// changes it from the tray menu (D-034).
+    /// </summary>
+    public HooksState CheckHooksFile(bool notify)
+    {
+        (int port, string token) = HookAddress;
+        HooksState now = Hooks.ClaudeHooksFile.State(port, token);
+        if (now == HooksFileState) return now;
+        HooksFileState = now;
+        Log.Write("hooks-file", ("state", now.ToString().ToLowerInvariant()));
+        if (notify && now == HooksState.Stale) Notice?.Invoke(StaleHooksText, true);
+        SetupChanged?.Invoke();
+        return now;
+    }
+
     void OnConfigLoaded(ConfigResult result, bool changed)
     {
         if (!changed || result.Config is null) return;
@@ -108,6 +154,7 @@ internal sealed class AppController : IDisposable
         pressTimer.Stop();
 
         StartHooks(config.Options.HooksPort);
+        CheckHooksFile(notify: true);
 
         keysOfInputs.Clear();
         foreach ((string input, KeyChord key) in config.Pad.Inputs) keysOfInputs[input] = key;

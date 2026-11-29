@@ -4,6 +4,9 @@ using System.Text.Json.Nodes;
 
 namespace MacropadCompanion.Core.Status;
 
+/// <summary>The app's hooks in Claude's settings.json: not there, as the app would write them now, or out of date.</summary>
+public enum HooksState { None, Current, Stale }
+
 /// <summary>
 /// Adds the app's hooks to the text of Claude Code's settings.json, or takes them out (research 05, chapter 4.3;
 /// requirement 07, chapter 4.3). Other hooks and settings stay as they are. The app's own hooks are known by
@@ -59,6 +62,32 @@ public static class HooksInstaller
 
     /// <summary>True when the text has the app's hooks.</summary>
     public static bool IsInstalled(string? current) => current is not null && current.Contains(Marker, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether the app's hooks in the text are missing, the same as <see cref="Install"/> would write now, or out of date.
+    /// Out of date: another token or port, or another set of events. This happens when the token was made by a copy of
+    /// the app that saved its files somewhere else, for example one started from inside Claude Desktop (#66).
+    /// </summary>
+    public static HooksState Check(string? current, int port, string token)
+    {
+        if (!IsInstalled(current)) return HooksState.None;
+        (JsonObject? root, _) = Parse(current);
+        if (root?["hooks"] is not JsonObject hooks) return HooksState.Stale;
+        var found = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach ((string name, JsonNode? groups) in hooks)
+        {
+            if (groups is not JsonArray list) continue;
+            foreach (JsonNode? h in list.SelectMany(g => g?["hooks"] as JsonArray ?? []).Where(IsOurs))
+            {
+                if (!HookProtocol.Events.Contains(name)) return HooksState.Stale;
+                bool same = h!["url"]?.GetValue<string>() == $"http://127.0.0.1:{port}{HookProtocol.PathPrefix}{name}"
+                    && h["headers"]?[HookProtocol.TokenHeader] is JsonValue v && v.TryGetValue(out string? given) && given == token;
+                if (!same) return HooksState.Stale;
+                found[name] = found.GetValueOrDefault(name) + 1;
+            }
+        }
+        return HookProtocol.Events.All(e => found.GetValueOrDefault(e) == 1) ? HooksState.Current : HooksState.Stale;
+    }
 
     static (JsonObject?, string?) Parse(string? text)
     {

@@ -37,9 +37,12 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("設定（決まり文句）", null, (_, _) => ShowSettings());
         var hooksItem = new ToolStripMenuItem("Claude の知らせを受け取る（hooks を入れる）");
         hooksItem.Click += (_, _) => ToggleHooks();
-        menu.Opening += (_, _) => hooksItem.Text = Hooks.ClaudeHooksFile.IsInstalled()
-            ? "Claude の知らせを止める（hooks を外す）"
-            : "Claude の知らせを受け取る（hooks を入れる）";
+        menu.Opening += (_, _) => hooksItem.Text = app.CheckHooksFile(notify: false) switch
+        {
+            HooksState.Current => "Claude の知らせを止める（hooks を外す）",
+            HooksState.Stale => "Claude の知らせを直す（hooks を入れ直す）",
+            _ => "Claude の知らせを受け取る（hooks を入れる）",
+        };
         menu.Items.Add(hooksItem);
         menu.Items.Add("直近の入力を見る", null, (_, _) => ShowDiagnostics());
         menu.Items.Add("設定ファイルを開く", null, (_, _) => Open(config.ConfigPath));
@@ -79,7 +82,11 @@ internal sealed class TrayApp : ApplicationContext
 
         Log.DeleteOld();
         Log.Write("start", ("version", AppPaths.Version));
+        if (app.StartedFrom is not null) Log.Write("start-context", ("host", app.StartedFrom));
         config.Start();
+        // Shown last, so no balloon of the settings hides it: it explains every other odd thing (#66).
+        if (app.StartedFrom is not null)
+            Balloon("起動のしかたを変えてください", AppController.StartedFromText(app.StartedFrom), ToolTipIcon.Warning);
     }
 
     void Notify(ConfigResult result, bool first)
@@ -118,19 +125,25 @@ internal sealed class TrayApp : ApplicationContext
     /// </summary>
     void ToggleHooks()
     {
-        bool installed = Hooks.ClaudeHooksFile.IsInstalled();
+        HooksState state = app.CheckHooksFile(notify: false);
         string path = Hooks.ClaudeHooksFile.SettingsPath;
-        string question = installed
-            ? $"Claude Code の設定（{path}）から、この常駐アプリの hooks を外します。ほかの hooks と設定はそのままです。外しますか。"
-            : $"Claude Code の設定（{path}）に、この常駐アプリへ知らせを送る hooks を足します。" + Environment.NewLine +
-              "ほかの hooks と設定はそのままです。変える前のファイルは settings.json.macropad-companion.bak に残します。" + Environment.NewLine +
-              "許可のカードは、画面でもパッド（F20 を 2 回）でも答えられます。パッドからは 1 回だけの許可しか返しません。足しますか。";
+        string keep = "ほかの hooks と設定はそのままです。変える前のファイルは settings.json.macropad-companion.bak に残します。";
+        string question = state switch
+        {
+            HooksState.Current => $"Claude Code の設定（{path}）から、この常駐アプリの hooks を外します。ほかの hooks と設定はそのままです。外しますか。",
+            HooksState.Stale => $"Claude Code の設定（{path}）にある、この常駐アプリの hooks は、合言葉（トークン）か宛先が古くなっています。" + Environment.NewLine +
+                "今の合言葉と宛先で書き直します。" + keep + Environment.NewLine + "書き直しますか。",
+            _ => $"Claude Code の設定（{path}）に、この常駐アプリへ知らせを送る hooks を足します。" + Environment.NewLine + keep + Environment.NewLine +
+                "許可のカードは、画面でもパッド（F20 を 2 回）でも答えられます。パッドからは 1 回だけの許可しか返しません。足しますか。",
+        };
         if (MessageBox.Show(question, "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         (int port, string token) = app.HookAddress;
-        string? problem = installed ? Hooks.ClaudeHooksFile.Uninstall() : Hooks.ClaudeHooksFile.Install(port, token);
+        string? problem = state == HooksState.Current ? Hooks.ClaudeHooksFile.Uninstall() : Hooks.ClaudeHooksFile.Install(port, token);
+        app.CheckHooksFile(notify: false);
         if (problem is not null) Balloon("うまくいきませんでした", problem, ToolTipIcon.Warning);
-        else if (installed) Balloon("hooks を外しました", "Claude の知らせは届かなくなります。", ToolTipIcon.Info);
-        else Balloon("hooks を入れました", "これから始める Claude のセッションから知らせが届きます。届かないときは Claude を起動し直してください。", ToolTipIcon.Info);
+        else if (state == HooksState.Current) Balloon("hooks を外しました", "Claude の知らせは届かなくなります。", ToolTipIcon.Info);
+        else Balloon(state == HooksState.Stale ? "hooks を入れ直しました" : "hooks を入れました",
+            "これから Claude の知らせが届きます。届かないときは Claude を起動し直してください。", ToolTipIcon.Info);
     }
 
     /// <summary>The icon shows the most urgent state of all sessions (requirement 05, chapter 2.4).</summary>
