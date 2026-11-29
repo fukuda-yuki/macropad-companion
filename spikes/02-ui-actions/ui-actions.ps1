@@ -56,11 +56,13 @@ param(
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$ScriptVersion = '0.1.0'
+$ScriptVersion = '0.2.0'
 
 # PowerShell 5.1 does not expand \u escapes in strings. Expand them here.
 function Expand-U([string]$s) { return [regex]::Replace($s, '\\u([0-9a-fA-F]{4})', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) }) }
 $Snippet = Expand-U $Snippet
+# powershell -File passes "a,b,c" as one string. Split it.
+$Steps = @($Steps | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -207,6 +209,15 @@ public static class McAct {
         int bytes = ImmGetCompositionStringW(ctx, 0x8, null, 0);
         ImmReleaseContext(h, ctx);
         return bytes < 0 ? -1 : bytes / 2;
+    }
+
+    public static string CompositionText(IntPtr h) {
+        IntPtr ctx = ImmGetContext(h); if (ctx == IntPtr.Zero) return "";
+        int bytes = ImmGetCompositionStringW(ctx, 0x8, null, 0);
+        string text = "";
+        if (bytes > 0) { byte[] buf = new byte[bytes]; ImmGetCompositionStringW(ctx, 0x8, buf, bytes); text = Encoding.Unicode.GetString(buf); }
+        ImmReleaseContext(h, ctx);
+        return text;
     }
 
     public static List<IntPtr> TopWindowsOf(uint pid) {
@@ -390,10 +401,12 @@ function Front-Claude([string]$step) {
 function Close-Menu([string]$step, $window, [int]$procId, [int]$baseline, $opener, [IntPtr]$hwnd) {
     $e = if ($opener) { Get-Pattern $opener ([System.Windows.Automation.ExpandCollapsePattern]::Pattern) } else { $null }
     if ($e -and $e.Current.ExpandCollapseState -eq 'Expanded') { try { $e.Collapse(); Start-Sleep -Milliseconds 400 } catch { } }
-    if (@(Get-MenuItems $window $procId).Count -gt $baseline) {
-        if ([McAct]::GetForegroundWindow() -eq $hwnd) { [void][McAct]::Chord(@(), 0x1B); Start-Sleep -Milliseconds 400; Say $step 'closed the menu with Esc' }
-        else { Say $step 'menu still open, but the app is not in front, so no Esc was sent' }
-    } else { Say $step 'menu closed' }
+    $esc = 0
+    while (@(Get-MenuItems $window $procId).Count -gt $baseline -and $esc -lt 3) {
+        if ([McAct]::GetForegroundWindow() -ne $hwnd) { Say $step 'menu still open, but the app is not in front, so no Esc was sent'; break }
+        [void][McAct]::Chord(@(), 0x1B); Start-Sleep -Milliseconds 400; $esc++
+    }
+    Say $step ("menu closed check: open items={0}, Esc sent={1}" -f (@(Get-MenuItems $window $procId).Count - $baseline), $esc)
     return (@(Get-MenuItems $window $procId).Count -le $baseline)
 }
 
@@ -469,16 +482,20 @@ function Get-EffortItems($items) {
     return @($items | Where-Object { (Get-Prop $_ 'Name') -match $EffortItemPattern })
 }
 function Expand-EffortSubmenu([string]$s, $menu) {
-    # The effort list can sit in a submenu. Expand the first item whose name says effort or reasoning.
-    if ((Get-EffortItems $menu.Items).Count -ge 2) { return $menu.Items }
-    $sub = $menu.Items | Where-Object { (Get-Prop $_ 'Name') -match '(?i)effort|reason|thinking|\u63a8\u8ad6|\u601d\u8003|\u8003\u3048' } | Select-Object -First 1
-    if (-not $sub) { return $menu.Items }
-    $n = @($menu.Items).Count
+    # The effort list can sit in a submenu ("<effort word> <level>"). Expand it, and take its new items.
+    $items = @($menu.Items)
+    $direct = @(Get-EffortItems $items)
+    if ($direct.Count -ge 2) { return [pscustomobject]@{ All = $items; Effort = $direct } }
+    $sub = $items | Where-Object { (Get-Prop $_ 'Name') -match '(?i)effort|reason|thinking|\u63a8\u8ad6|\u601d\u8003|\u8003\u3048|\u30a8\u30d5\u30a9\u30fc\u30c8' } | Select-Object -First 1
+    if (-not $sub) { return [pscustomobject]@{ All = $items; Effort = $direct } }
+    $before = @{}; foreach ($i in $items) { $before[(RidOf $i)] = 1 }
     $how = Invoke-El $sub
     Say $s ("opened the submenu {0} with {1}" -f (Describe $sub), $how)
-    $more = Wait-MenuItems $ClaudeEl $Claude.Pid $n 2000
-    if ($more.Count -gt 0) { Show-Items $s ($more | Select-Object -Skip $n); return $more }
-    return $menu.Items
+    $more = @(Wait-MenuItems $ClaudeEl $Claude.Pid $items.Count 2000)
+    $new = @($more | Where-Object { -not $before.ContainsKey((RidOf $_)) })
+    Show-Items $s $new
+    $eff = if ($new.Count -ge 2) { $new } else { @(Get-EffortItems $more) }
+    return [pscustomobject]@{ All = $more; Effort = $eff }
 }
 
 function Step-ClaudeMenu {
@@ -489,8 +506,8 @@ function Step-ClaudeMenu {
     $menu = Open-ClaudeModelMenu $s
     if (-not $menu -or $menu.Items.Count -eq 0) { Result $s 'ng' 'no menu opened from the model button'; if ($menu) { [void](Close-Menu $s $ClaudeEl $Claude.Pid $menu.Baseline $menu.Opener $Claude.Hwnd) }; return }
     Show-Items $s $menu.Items
-    $all = Expand-EffortSubmenu $s $menu
-    $eff = Get-EffortItems $all
+    $x = Expand-EffortSubmenu $s $menu
+    $eff = @($x.Effort)
     Say $s ("effort items found: {0}" -f (($eff | ForEach-Object { Short (Get-Prop $_ 'Name') 30 }) -join ' | '))
     $closed = Close-Menu $s $ClaudeEl $Claude.Pid $menu.Baseline $menu.Opener $Claude.Hwnd
     Result $s ($(if ($eff.Count -ge 2) { 'ok' } else { 'partial' })) ("menu opened with {0}; {1} items; {2} effort items; closed={3}" -f $menu.How, $menu.Items.Count, $eff.Count, $closed)
@@ -507,6 +524,7 @@ function Step-ClaudeKeys {
         Start-Sleep -Milliseconds 300
         [void][McAct]::WaitModifiersUp(2000)
         $baseline = @(Get-MenuItems $ClaudeEl $Claude.Pid).Count
+        if ($baseline -gt 0) { Result $s 'skip' ("{0}: a menu is already open ({1} items); not testing" -f $k[0], $baseline); continue }
         [void][McAct]::Chord(@([uint16]0x11, [uint16]0x10), [uint16]$k[1])
         $items = Wait-MenuItems $ClaudeEl $Claude.Pid $baseline 2000
         if ($items.Count -gt 0) {
@@ -532,8 +550,8 @@ function Step-ClaudeEffort {
     Say $s ("before: {0} (effort word: {1})" -f (Short $origName), $orig)
     $menu = Open-ClaudeModelMenu $s
     if (-not $menu -or $menu.Items.Count -eq 0) { Result $s 'ng' 'menu did not open'; return }
-    $all = Expand-EffortSubmenu $s $menu
-    $eff = @(Get-EffortItems $all)
+    $x = Expand-EffortSubmenu $s $menu
+    $eff = @($x.Effort)
     if ($eff.Count -lt 2) { [void](Close-Menu $s $ClaudeEl $Claude.Pid $menu.Baseline $menu.Opener $Claude.Hwnd); Result $s 'ng' 'fewer than 2 effort items; rerun with -EffortItemPattern'; return }
     $cur = $eff | Where-Object { (States $_) -match 'toggle=On|selected=True' } | Select-Object -First 1
     Say $s ("selected item from the menu: {0}" -f $(if ($cur) { Describe $cur } else { '(not readable)' }))
@@ -562,8 +580,8 @@ function Step-ClaudeEffort {
         $origItemName = Get-Prop $cur 'Name'
         $menu2 = Open-ClaudeModelMenu $s
         if ($menu2 -and $menu2.Items.Count -gt 0) {
-            $all2 = Expand-EffortSubmenu $s $menu2
-            $back = Get-EffortItems $all2 | Where-Object { (Get-Prop $_ 'Name') -eq $origItemName } | Select-Object -First 1
+            $x2 = Expand-EffortSubmenu $s $menu2
+            $back = @($x2.Effort) | Where-Object { (Get-Prop $_ 'Name') -eq $origItemName } | Select-Object -First 1
             if ($back) { [void](Invoke-El $back); Start-Sleep -Milliseconds 1200 }
             [void](Close-Menu $s $ClaudeEl $Claude.Pid $menu2.Baseline $menu2.Opener $Claude.Hwnd)
         }
@@ -635,7 +653,11 @@ function Test-ImeTyping([string]$s, [string]$label, [IntPtr]$hwnd, [scriptblock]
         $ok = ($got -eq $Snippet)
         $comp = if ($compHwnd -ne [IntPtr]::Zero) { [McAct]::CompositionLength($compHwnd) } else { -1 }
         Say $s ("{0} IME {1} ({2}): Unicode typing exact={3} unconfirmed={4}" -f $label, $(if ($want) { 'ON' } else { 'OFF' }), $state, $ok, $comp)
-        if (-not $ok) { Say $s ("  expected {0} chars, got {1} chars" -f $Snippet.Length, $(if ($got) { $got.Length } else { 0 })) }
+        if (-not $ok) {
+            # Only the script's own test text is printed here.
+            $ctext = if ($compHwnd -ne [IntPtr]::Zero) { [McAct]::CompositionText($compHwnd) } else { '?' }
+            Say $s ("  expected {0} chars, got {1} chars: [{2}] unconfirmed text: [{3}]" -f $Snippet.Length, $(if ($got) { $got.Length } else { 0 }), $got, $ctext)
+        }
         $out += ("IME {0}: unicode exact={1}" -f $(if ($want) { 'on' } else { 'off' }), $ok)
         & $Clear; Pump 300
     }
@@ -893,7 +915,10 @@ $map = [ordered]@{
 try {
     foreach ($name in $map.Keys) {
         if ($Steps -notcontains $name) { continue }
-        try { & $map[$name] } catch { Result $name 'error' ($_.Exception.Message + ' at line ' + $_.InvocationInfo.ScriptLineNumber) }
+        try { & $map[$name] } catch {
+            Result $name 'error' ($_.Exception.Message + ' at line ' + $_.InvocationInfo.ScriptLineNumber)
+            if ($ClaudeEl) { try { [void](Close-Menu $name $ClaudeEl $Claude.Pid 0 (Get-ClaudeParts).Model $Claude.Hwnd) } catch { } }
+        }
         [void][McAct]::WaitModifiersUp(2000)
     }
 } finally {
