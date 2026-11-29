@@ -432,12 +432,15 @@ internal sealed class AppController : IDisposable
         if (changed) StatusChanged?.Invoke();
     }
 
-    /// <summary>F22 (U9): bring the app of the session that has waited longest to the front.</summary>
+    /// <summary>F22 (U9): bring the app of the session that waits to the front.</summary>
     void GoToWaiting(Action<string> record)
     {
+        // Permission first, then a question, then done; the oldest first in each (requirement 05, chapter 4.6).
         SessionView? waiting = Status.Sessions
-            .Where(s => s.State is AgentState.NeedsPermission or AgentState.NeedsInput)
-            .OrderBy(s => s.SinceMs).FirstOrDefault();
+            .Where(s => s.State is AgentState.NeedsPermission or AgentState.NeedsInput or AgentState.Done)
+            .OrderByDescending(s => s.State == AgentState.NeedsPermission)
+            .ThenByDescending(s => s.State == AgentState.NeedsInput)
+            .ThenBy(s => s.SinceMs).FirstOrDefault();
         if (waiting is null)
         {
             overlay.ShowText("待っているセッションはありません", WindowFinder.ForegroundRoot(), 1500);
