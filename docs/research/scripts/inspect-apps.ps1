@@ -34,8 +34,9 @@
 [CmdletBinding()]
 param(
     [string]$OutDir = (Join-Path $env:TEMP 'macropad-companion-check'),
-    # Regex matched against the process name of each top-level window.
-    [string]$ProcessPattern = '(?i)claude|copilot',
+    # Regex matched against process names. Claude Desktop runs as "claude" and the GitHub
+    # Copilot app as "github". A looser pattern such as 'copilot' also matches Microsoft Copilot.
+    [string]$ProcessPattern = '(?i)^(claude|github)$',
     [int]$MaxDepth = 80,
     [int]$MaxNodes = 30000,
     [int]$MaxInventory = 8000,
@@ -43,13 +44,17 @@ param(
     [int]$NameMaxLength = 100,
     # Chromium-based apps build their accessibility tree after the first UI Automation request.
     [int]$WarmupMilliseconds = 2000,
+    # Extra window handles (decimal) to inspect, for windows that the automatic search misses.
+    [long[]]$ExtraHandles = @(),
+    # An inventory with fewer elements than this is retried once, because Chromium builds its tree late.
+    [int]$MinInventory = 20,
     [switch]$SkipTree,
     [switch]$SkipSettingsFolders
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$ScriptVersion = '0.1.0'
+$ScriptVersion = '0.2.0'
 
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -59,6 +64,28 @@ $CT        = [System.Windows.Automation.ControlType]
 $Scope     = [System.Windows.Automation.TreeScope]
 $TrueCond  = [System.Windows.Automation.Condition]::TrueCondition
 $CtlWalker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+
+# Win32 window enumeration (read-only). UI Automation lists only visible top-level windows, so a
+# window closed to the tray (the GitHub Copilot app does this) is found through its child windows.
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class McWin32 {
+    public delegate bool EnumProc(IntPtr hwnd, IntPtr lparam);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr lparam);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr lparam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
+    public static string ClassOf(IntPtr hwnd) { var sb = new StringBuilder(256); GetClassName(hwnd, sb, 256); return sb.ToString(); }
+    public static uint PidOf(IntPtr hwnd) { uint pid; GetWindowThreadProcessId(hwnd, out pid); return pid; }
+    public static List<IntPtr> TopLevel() { var list = new List<IntPtr>(); EnumProc p = (h, l) => { list.Add(h); return true; }; EnumWindows(p, IntPtr.Zero); GC.KeepAlive(p); return list; }
+    public static List<IntPtr> Children(IntPtr parent) { var list = new List<IntPtr>(); EnumProc p = (h, l) => { list.Add(h); return true; }; EnumChildWindows(parent, p, IntPtr.Zero); GC.KeepAlive(p); return list; }
+}
+'@
 
 # Short names that look like UI labels: approval, stop, send, voice, effort, model, mode, state.
 # The \uXXXX parts are Japanese UI words (allow, deny, stop, send, voice, reasoning, thinking,
@@ -73,7 +100,7 @@ $InteractiveTypes = @(
 )
 
 # Folders that hold caches, transcripts or history. Their names are listed, their contents are not.
-$SkipDirs = '(?i)^(Cache|Code Cache|GPUCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|GrShaderCache|ShaderCache|IndexedDB|Local Storage|Session Storage|blob_storage|Service Worker|WebStorage|Crashpad|Network|Partitions|session-state|projects|history|file-history|shell-snapshots|todos|transcripts?)$'
+$SkipDirs = '(?i)^(Cache|Code Cache|GPUCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|GrShaderCache|ShaderCache|IndexedDB|Local Storage|Session Storage|blob_storage|Service Worker|WebStorage|Crashpad|EBWebView|managed-settings|Network|Partitions|session-state|projects|history|file-history|shell-snapshots|todos|transcripts?)$'
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $Problems = New-Object System.Collections.Generic.List[string]
@@ -327,7 +354,10 @@ $summary.Add('LOCAL ONLY. This folder can contain on-screen text. Do not paste i
 $summary.Add('date: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz'))
 try {
     $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-    $summary.Add(('os: {0} {1} build {2}.{3}' -f (Get-OptionalProperty $cv 'ProductName'), (Get-OptionalProperty $cv 'DisplayVersion'), (Get-OptionalProperty $cv 'CurrentBuild'), (Get-OptionalProperty $cv 'UBR')))
+    $build = [int](Get-OptionalProperty $cv 'CurrentBuild')
+    $osName = 'Windows 10'
+    if ($build -ge 22000) { $osName = 'Windows 11' }
+    $summary.Add(('os: {0} {1} build {2}.{3} (registry ProductName: {4})' -f $osName, (Get-OptionalProperty $cv 'DisplayVersion'), $build, (Get-OptionalProperty $cv 'UBR'), (Get-OptionalProperty $cv 'ProductName')))
 } catch { $Problems.Add('os version: ' + $_.Exception.Message) }
 $summary.Add('ui culture: ' + (Get-UICulture).Name)
 $summary.Add('powershell: ' + $PSVersionTable.PSVersion + '  language mode: ' + $ExecutionContext.SessionState.LanguageMode)
@@ -432,6 +462,13 @@ $summary.AddRange([string[]]$urlLines)
 $allLines = New-Object System.Collections.Generic.List[string]
 $allLines.Add('# top-level windows. * = matches ProcessPattern. Titles are left out on purpose.')
 $targets = New-Object System.Collections.Generic.List[object]
+$targetHandles = @{}
+function Add-Target($Element, [string]$Note) {
+    try { $h = [long]$Element.Current.NativeWindowHandle } catch { $h = 0 }
+    if ($h -ne 0 -and $targetHandles.ContainsKey($h)) { return }
+    if ($h -ne 0) { $targetHandles[$h] = $true }
+    $targets.Add(@{ Element = $Element; Note = $Note })
+}
 try {
     $top = $AE::RootElement.FindAll($Scope::Children, $TrueCond)
     foreach ($w in $top) {
@@ -441,16 +478,44 @@ try {
             $state = ''
             try { $state = [string]$w.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState } catch { }
             $mark = ' '
-            if ($proc.Name -match $ProcessPattern) { $mark = '*'; $targets.Add($w) }
+            if ($proc.Name -match $ProcessPattern) { $mark = '*'; Add-Target $w 'visible top-level window' }
             $allLines.Add(('{0} process={1}  class={2}  state={3}' -f $mark, $proc.Name, (Format-Text $c.ClassName 60), $state))
         } catch { $Problems.Add('window list: ' + $_.Exception.Message) }
     }
 } catch { $Problems.Add('top-level windows: ' + $_.Exception.Message) }
+
+# Hidden top-level windows of the target processes (for example closed to the tray). For each one,
+# inspect its first Chromium child window (Chrome_WidgetWin_1, which holds the web content).
+$allLines.Add('')
+$allLines.Add('# top-level windows of matching processes, from Win32 (visible and hidden)')
+$targetPids = @{}
+foreach ($p in @(Get-Process -ErrorAction SilentlyContinue)) { if ($p.ProcessName -match $ProcessPattern) { $targetPids[[uint32]$p.Id] = $p.ProcessName } }
+try {
+    foreach ($hwnd in [McWin32]::TopLevel()) {
+        $ownerPid = [McWin32]::PidOf($hwnd)
+        if (-not $targetPids.ContainsKey($ownerPid)) { continue }
+        $visible = [McWin32]::IsWindowVisible($hwnd)
+        $iconic = [McWin32]::IsIconic($hwnd)
+        $cls = [McWin32]::ClassOf($hwnd)
+        $allLines.Add(('  process={0}  class={1}  visible={2}  minimized={3}  hwnd=0x{4:X}' -f $targetPids[$ownerPid], (Format-Text $cls 60), $visible, $iconic, $hwnd.ToInt64()))
+        if ($visible) { continue }
+        foreach ($child in [McWin32]::Children($hwnd)) {
+            if ([McWin32]::ClassOf($child) -eq 'Chrome_WidgetWin_1') {
+                try { Add-Target ($AE::FromHandle($child)) ('web content of a hidden window of ' + $targetPids[$ownerPid] + ' (class ' + (Format-Text $cls 40) + ')') } catch { $Problems.Add(('hidden window 0x{0:X}: {1}' -f $child.ToInt64(), $_.Exception.Message)) }
+                break
+            }
+        }
+    }
+} catch { $Problems.Add('win32 window list: ' + $_.Exception.Message) }
+foreach ($h in $ExtraHandles) {
+    try { Add-Target ($AE::FromHandle([IntPtr]$h)) ('extra handle ' + $h) } catch { $Problems.Add(('handle 0x{0:X}: {1}' -f $h, $_.Exception.Message)) }
+}
 Write-Lines 'windows-all.txt' $allLines
 
 $index = 0
-foreach ($w in $targets) {
+foreach ($t in $targets) {
     $index++
+    $w = $t.Element
     try {
         $c = $w.Current
         $proc = Get-ProcInfo $c.ProcessId
@@ -459,16 +524,23 @@ foreach ($w in $targets) {
         $rect = $c.BoundingRectangle
         $summary.Add('')
         $summary.Add(('[window {0}] process={1}  file version={2}  product version={3}  packaged={4}' -f $index, $proc.Name, $proc.FileVersion, $proc.ProductVersion, $proc.Packaged))
+        $summary.Add('  found as: ' + $t.Note)
         $summary.Add('  description: ' + $proc.Description + '  company: ' + $proc.Company)
         $summary.Add('  path: ' + $proc.Path)
         $summary.Add('  class: ' + (Format-Text $c.ClassName 60) + '  framework: ' + $c.FrameworkId + '  hwnd: 0x' + ('{0:X}' -f $c.NativeWindowHandle))
         $summary.Add('  title: "' + (Format-Text $c.Name 80) + '"')
         $summary.Add(('  state: {0}  size: {1:N0} x {2:N0}' -f $state, $rect.Width, $rect.Height))
 
-        try { $null = $w.FindFirst($Scope::Descendants, $TrueCond) } catch { }
+        # Warm-up: ask for the web documents, so that Chromium builds its accessibility tree.
+        try { $null = $w.FindAll($Scope::Descendants, (New-TypeCondition @($CT::Document))) } catch { }
         Start-Sleep -Milliseconds $WarmupMilliseconds
 
         $inv = Export-Inventory $w ('interactive-' + $index + '.txt')
+        if ($inv.Count -lt $MinInventory) {
+            Start-Sleep -Milliseconds $WarmupMilliseconds
+            $inv = Export-Inventory $w ('interactive-' + $index + '.txt')
+            $summary.Add('  (inventory retried once: the first pass found fewer than ' + $MinInventory + ' elements)')
+        }
         $types = @($inv.ByType.GetEnumerator() | Sort-Object Name | ForEach-Object { $_.Name + '=' + $_.Value }) -join ', '
         $summary.Add(('  interactive elements: {0} in {1:N1} s ({2})  -> interactive-{3}.txt' -f $inv.Count, $inv.Seconds, $types, $index))
         $summary.Add('  focusable Edit/Document (candidate input boxes):')
@@ -508,7 +580,11 @@ if (-not $SkipSettingsFolders) {
             (Join-Path $env:LOCALAPPDATA '*Copilot*'),
             (Join-Path $env:LOCALAPPDATA 'Programs\*Copilot*'),
             (Join-Path $env:LOCALAPPDATA 'Packages\*Claude*'),
-            (Join-Path $env:LOCALAPPDATA 'Packages\*Copilot*'))) {
+            (Join-Path $env:LOCALAPPDATA 'Packages\*Copilot*'),
+            (Join-Path $env:LOCALAPPDATA 'Claude-Data\*'),
+            (Join-Path $env:APPDATA 'com.github.githubapp'),
+            (Join-Path $env:LOCALAPPDATA 'com.github.githubapp'),
+            (Join-Path $env:LOCALAPPDATA 'copilot'))) {
         foreach ($d in @(Get-Item -Path $pattern -Force -ErrorAction SilentlyContinue | Where-Object { $_.PSIsContainer })) { $roots.Add(@($d.FullName, 2)) }
     }
     $folderLines = New-Object System.Collections.Generic.List[string]
