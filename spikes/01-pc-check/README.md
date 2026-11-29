@@ -26,7 +26,7 @@
 
 始める前に、署名のない exe を会社の PC で動かしてよいか、社内のルールを確かめてください（要件 06 の 4.2）。
 
-1. スレッドに届いた `macropad-pc-check.exe` を、ダウンロードのフォルダに保存します。
+1. [Releases](https://github.com/fukuda-yuki/macropad-companion/releases) の `spike-01-pc-check-v0.1.0` から、`macropad-pc-check.exe` をダウンロードのフォルダに保存します。
 2. ダブルクリックで起動します。
    - 「Windows によって PC が保護されました」（SmartScreen）や、ほかの警告が出たら、スクリーンショットを撮ってください。「詳細情報」から実行するかは、社内のルールに従ってください。止められたら、ここで終わりです。それが結果です。
    - 「.NET が必要です」と出たら、そのスクリーンショットを撮ってください。インストールはしません。
@@ -38,6 +38,10 @@
 8. 「終了」を押します。exe は消してかまいません。
 
 パッドからの F13〜F24 は、VIA の配置を変えないと送れません。この試しでは、exe が自分で送ったキーと、キーボードの試しのキーで確かめます。パッドでの確認は、VIA の配置を変える OK をもらってから行います。
+
+## 配り方
+
+タグ `spike-01-pc-check-v<版>` を push すると、GitHub Actions が exe を作り、Releases に試作版（pre-release）として載せます（[.github/workflows/release.yml](../../.github/workflows/release.yml)）。SHA-256 の値も一緒に載せます。
 
 ## ビルド
 

@@ -1,0 +1,89 @@
+# Build an exe on a tag push and publish it on GitHub Releases.
+#
+# Tags:
+#   spike-<folder>-v<version>  builds spikes/<folder> as a pre-release,
+#                              e.g. spike-01-pc-check-v0.1.0
+# The product app gets its own tag pattern when it exists (M3).
+name: release
+
+on:
+  push:
+    tags:
+      - "spike-*-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # Requirement 07 builds releases on the Windows runner.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the tag
+        id: tag
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          rest="${tag#spike-}"
+          folder="${rest%-v*}"
+          version="${tag##*-v}"
+          if [ ! -d "spikes/${folder}" ]; then
+            echo "spikes/${folder} does not exist" >&2
+            exit 1
+          fi
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "version '${version}' is not x.y.z" >&2
+            exit 1
+          fi
+          echo "folder=${folder}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build
+        run: dotnet publish "spikes/${{ steps.tag.outputs.folder }}" -c Release -o out -p:Version=${{ steps.tag.outputs.version }}
+
+      - name: Checksums
+        id: sum
+        shell: bash
+        run: |
+          cd out
+          sha256sum *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Release notes
+        shell: bash
+        run: |
+          {
+            echo "試作（スパイク）の exe です。本番のアプリではありません。"
+            echo
+            echo "- フォルダ: [spikes/${{ steps.tag.outputs.folder }}](https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}/spikes/${{ steps.tag.outputs.folder }})（使い方は README）"
+            echo "- 署名はありません。Windows が警告を出すことがあります。"
+            echo "- 動かすには、.NET 10 のデスクトップ用ランタイムが要ります。"
+            echo "- GitHub Actions で、タグ \`${GITHUB_REF_NAME}\` のコードから作りました。"
+            echo
+            echo "SHA-256:"
+            echo
+            echo '```'
+            cat out/SHA256SUMS.txt
+            echo '```'
+          } > notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "${GITHUB_REF_NAME}" out/*.exe out/SHA256SUMS.txt \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file notes.md \
+            --prerelease \
+            --verify-tag
