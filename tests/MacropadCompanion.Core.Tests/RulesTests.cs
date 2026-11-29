@@ -13,6 +13,8 @@ public sealed partial class RulesTests
     [
         "SetWindowsHookEx", "RegisterRawInputDevices", "WriteProcessMemory", "CreateRemoteThread",
         "HttpClient", "WebClient", "WebRequest", "System.Net.Http",
+        // The hooks receiver listens on 127.0.0.1 only (D-008).
+        "IPAddress.Any", "IPAddress.IPv6Any", "HttpListener",
     ];
 
     static string RepoRoot()
