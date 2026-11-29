@@ -1,4 +1,5 @@
 using MacropadCompanion.Logging;
+using MacropadCompanion.Native;
 using MacropadCompanion.UI;
 
 namespace MacropadCompanion;
@@ -18,11 +19,31 @@ internal static class Program
             return 1;
         }
 
+        if (InsidePackage())
+        {
+            // #66: started from inside Claude Desktop (an MSIX app). Windows would save our files in Claude Desktop's
+            // own folder, and would stop the app when Claude Desktop closes. Do not run like that.
+            Log.Write("start", ("version", AppPaths.Version), ("result", "refused"), ("reason", "inside-package"));
+            MessageBox.Show(
+                "macropad-companion が、Claude Desktop などのアプリの中から起動されました。" + Environment.NewLine +
+                "このままでは、設定が別の場所に保存され、そのアプリを閉じると一緒に止まります。" + Environment.NewLine + Environment.NewLine +
+                "スタートメニュー、エクスプローラー、または Win+R から起動し直してください。",
+                "macropad-companion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 2;
+        }
+
         Application.ThreadException += (_, e) => Fail(e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Fail(e.ExceptionObject as Exception);
         using var app = new TrayApp();
         Application.Run(app);
         return 0;
+    }
+
+    /// <summary>True when this process runs as part of a packaged (MSIX) app, such as a child of Claude Desktop.</summary>
+    static bool InsidePackage()
+    {
+        uint length = 0;
+        return NativeMethods.GetCurrentPackageFullName(ref length, IntPtr.Zero) != NativeMethods.APPMODEL_ERROR_NO_PACKAGE;
     }
 
     static void Fail(Exception? e)

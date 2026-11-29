@@ -70,4 +70,28 @@ public sealed class HooksInstallerTests
         StringAssert.Contains(error, "触りませんでした");
         Assert.IsNull(HooksInstaller.Install("""{ "hooks": [] }""", 47613, "a").Text);
     }
+
+    [TestMethod]
+    public void TheStateSaysWhenTheTokenOrPortIsOld()
+    {
+        string installed = HooksInstaller.Install(Other, 47613, "tok").Text!;
+        Assert.AreEqual(HooksFileState.NotInstalled, HooksInstaller.StateOf(Other, 47613, "tok"));
+        Assert.AreEqual(HooksFileState.NotInstalled, HooksInstaller.StateOf(null, 47613, "tok"));
+        Assert.AreEqual(HooksFileState.Current, HooksInstaller.StateOf(installed, 47613, "tok"));
+        // #66: settings.json has the token of another copy of the app.
+        Assert.AreEqual(HooksFileState.Stale, HooksInstaller.StateOf(installed, 47613, "other"));
+        Assert.AreEqual(HooksFileState.Stale, HooksInstaller.StateOf(installed, 47614, "tok"));
+        // Installing again with the current token makes it current, and keeps the other tool's hook.
+        string repaired = HooksInstaller.Install(installed, 47613, "other").Text!;
+        Assert.AreEqual(HooksFileState.Current, HooksInstaller.StateOf(repaired, 47613, "other"));
+        Assert.Contains("other-tool notify", repaired);
+    }
+
+    [TestMethod]
+    public void AMissingEventIsStale()
+    {
+        JsonObject root = JsonNode.Parse(HooksInstaller.Install(Other, 47613, "tok").Text!)!.AsObject();
+        root["hooks"]!.AsObject().Remove("SessionEnd");
+        Assert.AreEqual(HooksFileState.Stale, HooksInstaller.StateOf(root.ToJsonString(), 47613, "tok"));
+    }
 }

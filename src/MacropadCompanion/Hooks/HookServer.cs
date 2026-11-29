@@ -36,6 +36,9 @@ internal sealed class HookServer : IDisposable
     /// <summary>A checked event, raised on the UI thread. A PermissionRequest comes with a wait that must be answered.</summary>
     public event Action<HookEvent, PermissionWait?>? Received;
 
+    /// <summary>A request was refused; raised on the UI thread with the reason (for example "token").</summary>
+    public event Action<string>? Refused;
+
     public HookServer(int port, string token, Action<Action> post)
     {
         this.port = port;
@@ -149,8 +152,9 @@ internal sealed class HookServer : IDisposable
         await stream.WriteAsync(HookProtocol.JsonResponse(json), write.Token);
     }
 
-    static async Task Answer(NetworkStream stream, int status, string reason, HttpHead? head, CancellationToken ct)
+    async Task Answer(NetworkStream stream, int status, string reason, HttpHead? head, CancellationToken ct)
     {
+        if (status != 200) post(() => Refused?.Invoke(reason));
         string? name = head?.Path.StartsWith(HookProtocol.PathPrefix, StringComparison.Ordinal) == true ? head.Path[HookProtocol.PathPrefix.Length..] : null;
         // Only the event name and the reason: never the body, the headers or the token (D-015).
         if (status != 200) Log.Write("hook-refused", ("event", name), ("status", status), ("reason", reason));
