@@ -49,6 +49,9 @@ public sealed record Profile(
     /// </summary>
     public UiaQuery? SendButton { get; init; }
 
+    /// <summary>The record button for dictation (U6), or null. Pressing it starts recording, and again stops it.</summary>
+    public UiaQuery? Dictation { get; init; }
+
     /// <summary>True when the process name matches. "claude", "claude.exe" and "Claude.EXE" are the same.</summary>
     public bool Matches(string processName)
     {

@@ -174,6 +174,7 @@ public static class ConfigReader
         FocusInputSpec? focus = sections.TryGetValue("focusInput", out JNode? f) ? ReadFocusInput(ctx, f) : null;
         EffortConfig? effort = sections.TryGetValue("effort", out JNode? e) ? ReadEffort(ctx, e) : null;
         UiaQuery? send = sections.TryGetValue("sendButton", out JNode? sb) ? ReadUiaHolder(ctx, sb, "「sendButton」") : null;
+        UiaQuery? dictation = sections.TryGetValue("dictation", out JNode? dn) ? ReadUiaHolder(ctx, dn, "「dictation」") : null;
 
         List<Binding> bindings = ReadBindings(ctx, p["bindings"], inputs, allowNullAction: true);
         foreach (Binding b in bindings.Where(b => b.Action?.Details is EffortAction))
@@ -187,7 +188,10 @@ public static class ConfigReader
         foreach (Binding b in bindings.Where(b => b.Action?.Type == "focusInput"))
             if (focus is null && !sections.ContainsKey("focusInput"))
                 ctx.Error(b.Line, $"「focusInput」の割り当てがありますが、プロファイル「{id}」に入力欄の探し方（「focusInput」）がありません。");
-        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch, FocusInput = focus, Effort = effort, SendButton = send };
+        foreach (Binding b in bindings.Where(b => b.Action?.Type == "dictation"))
+            if (!sections.ContainsKey("dictation"))
+                ctx.Error(b.Line, $"「dictation」の割り当てがありますが、プロファイル「{id}」に録音のボタンの探し方（「dictation」）がありません。");
+        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch, FocusInput = focus, Effort = effort, SendButton = send, Dictation = dictation };
     }
 
     static EffortConfig? ReadEffort(Context ctx, JNode e)

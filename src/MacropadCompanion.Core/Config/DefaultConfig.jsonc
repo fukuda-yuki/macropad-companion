@@ -51,8 +51,8 @@
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       // 送信ボタンは、入力欄が空のときは押せない。決まり文句のあとに Enter を押すかを、これで決める
       "sendButton": { "uia": { "controlType": "Button", "name": "送信" } },
-      // 音声入力は「長押しして録音」のボタンを押す
-      "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
+      // 音声入力は「長押しして録音」のボタンを押す。録音中は名前が「音声入力を停止」に変わる
+      "dictation": { "uia": { "controlType": "Button", "name": ["長押しして録音", "音声入力を停止"] } },
       // 推論の強さは、モデルのボタンのメニューを開き、「エフォート」の欄で選ぶ
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],

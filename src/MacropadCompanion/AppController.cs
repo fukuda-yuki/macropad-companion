@@ -15,7 +15,7 @@ namespace MacropadCompanion;
 /// <summary>
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
-/// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52). The other action types come in later issues.
+/// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), dictation (#55). The other action types come in later issues.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -161,6 +161,19 @@ internal sealed class AppController : IDisposable
                     break;
                 case SnippetsAction sa:
                     OnSnippets(sa, r.Profile, Record);
+                    break;
+                case null when r.Action.Type == "dictation":
+                    if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、録音のボタンがわかりません", "no-profile"); break; }
+                    Profile recorder = r.Profile;
+                    IntPtr recordWindow = WindowFinder.ForegroundRoot();
+                    runner.Enqueue(r.Action.Type,
+                        () => DictationDriver.Toggle(recordWindow, recorder),
+                        (outcome, ms) =>
+                        {
+                            Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                            if (outcome.Ok) overlay.ShowText(outcome.Message, recordWindow, 1500);
+                            else Notice?.Invoke(outcome.Message, true);
+                        });
                     break;
                 case null when r.Action.Type == "focusInput":
                     if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、入力欄がわかりません", "no-profile"); break; }
