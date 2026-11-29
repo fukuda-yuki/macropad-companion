@@ -3,7 +3,7 @@
 - Issue: [#14](https://github.com/fukuda-yuki/macropad-companion/issues/14)
 - 書いた日: 2026-11-29
 - 状態: 案。所有者の確認を待っている。数字の目標は、M2（設計と技術検証）で測るまで仮
-- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)、[#14 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/14)。#5、#6、#7 の調査と、要件 02・03・04（プルリクエスト #17、#19、#18、#20、#22、#21）も使う。まだ main にないので、リンクにしていない
+- 前提: D-018（.NET 10 の exe 1 つ。D-007 を置き換えた。プルリクエスト #28）、D-008、[08 の約束](../research/08-tech-stack.md#誤検知を避けるための約束)、[#14 の所有者のコメント](https://github.com/fukuda-yuki/macropad-companion/issues/14)。[#5 の調査](../research/05-agent-status.md)も使う。#6、#7 の調査と、要件 02・03・04（プルリクエスト #19、#18、#20、#22、#21）も使う。まだ main にないので、リンクにしていない
 
 ## 結論
 
