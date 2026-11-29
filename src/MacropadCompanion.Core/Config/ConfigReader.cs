@@ -22,6 +22,12 @@ public static class ConfigReader
     static readonly string[] LaunchKeys = ["path", "appId", "args"];
     static readonly string[] FocusInputKeys = ["uia", "fallback"];
     static readonly string[] UiaKeys = ["controlType", "className", "name", "namePrefix", "nameContains"];
+    static readonly string[] EffortKeys = ["levels", "names", "ends", "settleMs", "apply", "read"];
+    static readonly string[] EffortMenuKeys = ["type", "open", "submenu", "items"];
+    static readonly string[] EffortItemsKeys = ["controlType"];
+    static readonly string[] EffortStepKeys = ["type", "down", "up", "waitMs"];
+    static readonly string[] EffortReadKeys = ["uia", "hooks"];
+    static readonly string[] EffortActionKeys = ["type", "step", "set"];
     static readonly string[] BringToFrontKeys = ["type", "profile", "launch", "whenFront"];
 
     public static ConfigResult Read(string text)
@@ -164,12 +170,136 @@ public static class ConfigReader
         }
         LaunchSpec? launch = sections.TryGetValue("launch", out JNode? l) ? ReadLaunch(ctx, l) : null;
         FocusInputSpec? focus = sections.TryGetValue("focusInput", out JNode? f) ? ReadFocusInput(ctx, f) : null;
+        EffortConfig? effort = sections.TryGetValue("effort", out JNode? e) ? ReadEffort(ctx, e) : null;
 
         List<Binding> bindings = ReadBindings(ctx, p["bindings"], inputs, allowNullAction: true);
+        foreach (Binding b in bindings.Where(b => b.Action?.Details is EffortAction))
+        {
+            var a = (EffortAction)b.Action!.Details!;
+            if (effort is null && !sections.ContainsKey("effort"))
+                ctx.Error(b.Line, $"「effort」の割り当てがありますが、プロファイル「{id}」に推論の変え方（「effort」）がありません。");
+            else if (effort is not null && a.Set is not null && !effort.Levels.Contains(a.Set))
+                ctx.Error(b.Action.Node["set"]!.Line, NameSuggester.WithHint($"段「{a.Set}」は「levels」にありません。", a.Set, effort.Levels));
+        }
         foreach (Binding b in bindings.Where(b => b.Action?.Type == "focusInput"))
             if (focus is null && !sections.ContainsKey("focusInput"))
                 ctx.Error(b.Line, $"「focusInput」の割り当てがありますが、プロファイル「{id}」に入力欄の探し方（「focusInput」）がありません。");
-        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch, FocusInput = focus };
+        return id is null ? null : new Profile(id, name, processes, bindings, sections, p.Line) { Launch = launch, FocusInput = focus, Effort = effort };
+    }
+
+    static EffortConfig? ReadEffort(Context ctx, JNode e)
+    {
+        int before = ctx.ErrorCount;
+        ctx.CheckKeys(e, EffortKeys, "「effort」");
+        var levels = new List<string>();
+        JNode? lv = e["levels"];
+        if (lv is null) ctx.Error(e.Line, "「effort」に「levels」（段の並び）がありません。例: [\"low\", \"medium\", \"high\"]");
+        else if (lv.Kind != JKind.Array || lv.Items.Count < 2 || !lv.Items.All(i => i.Kind == JKind.String && !string.IsNullOrWhiteSpace(i.Text)))
+            ctx.Error(lv.Line, "「levels」は、2 つ以上の段の名前の並びにしてください。例: [\"low\", \"medium\", \"high\"]");
+        else
+        {
+            levels.AddRange(lv.Items.Select(i => i.Text!));
+            if (levels.Distinct().Count() != levels.Count) ctx.Error(lv.Line, "「levels」に同じ段が 2 回あります。");
+        }
+
+        var names = new Dictionary<string, string>();
+        JNode? nm = e["names"];
+        if (nm is not null && ctx.Expect(nm, JKind.Object, "「names」"))
+        {
+            foreach (JProperty p in nm.Properties)
+            {
+                if (levels.Count > 0 && !levels.Contains(p.Name))
+                    ctx.Error(p.Line, NameSuggester.WithHint($"「names」の「{p.Name}」は「levels」にありません。", p.Name, levels));
+                else if (p.Value.Kind != JKind.String || string.IsNullOrWhiteSpace(p.Value.Text))
+                    ctx.Error(p.Line, $"「names」の「{p.Name}」は、画面に出る段の名前を文字で書いてください。");
+                else names[p.Name] = p.Value.Text!;
+            }
+        }
+
+        EffortEnds ends = EffortEnds.Stop;
+        JNode? en = e["ends"];
+        if (en is not null)
+        {
+            switch (en.Kind == JKind.String ? en.Text : null)
+            {
+                case "stop": break;
+                case "wrap": ends = EffortEnds.Wrap; break;
+                default: ctx.Error(en.Line, "「ends」は \"stop\"（端で止まる）か \"wrap\"（一周する）にしてください。"); break;
+            }
+        }
+        int settle = ctx.IntInRange(e, "settleMs", 0, 3000, 300);
+
+        EffortApply? apply = null;
+        JNode? ap = e["apply"];
+        if (ap is null) ctx.Error(e.Line, "「effort」に「apply」（段の変え方）がありません。");
+        else if (ctx.Expect(ap, JKind.Object, "「apply」"))
+        {
+            string? type = ctx.RequiredString(ap, "type", "「apply」");
+            switch (type)
+            {
+                case "menu":
+                {
+                    ctx.CheckKeys(ap, EffortMenuKeys, "「apply」（menu）");
+                    UiaQuery? open = ap["open"] is { } o ? ReadUiaHolder(ctx, o, "「apply」の「open」") : null;
+                    if (ap["open"] is null) ctx.Error(ap.Line, "「apply」に「open」（メニューを開くボタン）がありません。");
+                    UiaQuery? sub = ap["submenu"] is { } sm ? ReadUiaHolder(ctx, sm, "「apply」の「submenu」") : null;
+                    string itemType = "RadioButton";
+                    if (ap["items"] is { } it && ctx.Expect(it, JKind.Object, "「apply」の「items」"))
+                    {
+                        ctx.CheckKeys(it, EffortItemsKeys, "「apply」の「items」");
+                        string? ct = ctx.OptionalString(it, "controlType", "「items」の「controlType」");
+                        if (ct is not null && !UiaQuery.ControlTypes.Contains(ct))
+                            ctx.Error(it["controlType"]!.Line, NameSuggester.WithHint($"「{ct}」という部品の種類はありません。", ct, UiaQuery.ControlTypes));
+                        else if (ct is not null) itemType = ct;
+                    }
+                    if (open is not null) apply = new EffortMenuApply(open, sub, itemType);
+                    break;
+                }
+                case "stepKeys":
+                {
+                    ctx.CheckKeys(ap, EffortStepKeys, "「apply」（stepKeys）");
+                    Input.KeyChord? down = ReadChord(ctx, ap, "down");
+                    Input.KeyChord? up = ReadChord(ctx, ap, "up");
+                    int wait = ctx.IntInRange(ap, "waitMs", 100, 10000, 2000);
+                    if (down is not null && up is not null) apply = new EffortStepKeysApply(down, up, wait);
+                    break;
+                }
+                case null: break;
+                default:
+                    ctx.Error(ap["type"]!.Line, NameSuggester.WithHint($"「{type}」という変え方はありません。使えるのは \"menu\" と \"stepKeys\" です。", type, ["menu", "stepKeys"]));
+                    break;
+            }
+        }
+
+        UiaQuery? read = null;
+        JNode? rd = e["read"];
+        if (rd is not null && ctx.Expect(rd, JKind.Object, "「read」"))
+        {
+            ctx.CheckKeys(rd, EffortReadKeys, "「read」");
+            ctx.OptionalBool(rd, "hooks", "「read」の「hooks」");
+            if (rd["uia"] is { } u) read = ReadUia(ctx, u, "「read」の「uia」");
+        }
+
+        if (ctx.ErrorCount > before || apply is null || levels.Count < 2) return null;
+        return new EffortConfig(levels, names, ends, settle, apply, read);
+    }
+
+    /// <summary>Read an object that holds a "uia" query, such as "open": { "uia": { ... } }.</summary>
+    static UiaQuery? ReadUiaHolder(Context ctx, JNode holder, string where)
+    {
+        if (!ctx.Expect(holder, JKind.Object, where)) return null;
+        ctx.CheckKeys(holder, ["uia"], where);
+        if (holder["uia"] is not { } u) { ctx.Error(holder.Line, $"{where}に「uia」がありません。"); return null; }
+        return ReadUia(ctx, u, $"{where}の「uia」");
+    }
+
+    static Input.KeyChord? ReadChord(Context ctx, JNode obj, string key)
+    {
+        string? text = ctx.RequiredString(obj, key, "「apply」");
+        if (text is null) return null;
+        Input.KeyChord? chord = Input.KeyChord.TryParse(text, out string? err);
+        if (chord is null) ctx.Error(obj[key]!.Line, $"「{key}」: {err}");
+        return chord;
     }
 
     static FocusInputSpec? ReadFocusInput(Context ctx, JNode f)
@@ -287,8 +417,31 @@ public static class ConfigReader
         return type switch
         {
             "bringToFront" => ReadBringToFront(ctx, a) is { } b ? new ActionSpec(type, a) { Details = b } : null,
+            "effort" => ReadEffortAction(ctx, a) is { } e ? new ActionSpec(type, a) { Details = e } : null,
             _ => new ActionSpec(type, a),
         };
+    }
+
+    static EffortAction? ReadEffortAction(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, EffortActionKeys, "「effort」のアクション");
+        JNode? step = a["step"];
+        string? set = ctx.OptionalString(a, "set", "「set」");
+        if ((step is null) == (set is null))
+        {
+            ctx.Error(a.Line, "「effort」のアクションには、「step」（1 か -1）か「set」（段の名前）の、どちらか 1 つを書いてください。");
+            return null;
+        }
+        if (step is not null)
+        {
+            if (step.Kind != JKind.Number || (step.Number != 1 && step.Number != -1))
+            {
+                ctx.Error(step.Line, "「step」は 1（上げる）か -1（下げる）にしてください。");
+                return null;
+            }
+            return new EffortAction((int)step.Number, null);
+        }
+        return new EffortAction(0, set);
     }
 
     static BringToFrontAction? ReadBringToFront(Context ctx, JNode a)

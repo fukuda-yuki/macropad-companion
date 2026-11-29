@@ -50,16 +50,19 @@
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       // 音声入力は「長押しして録音」のボタンを押す
       "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
-      // 推論の強さは、モデルのボタンのメニューで選ぶ
+      // 推論の強さは、モデルのボタンのメニューを開き、「エフォート」の欄で選ぶ
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
+        // 画面に出る段の名前
+        "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" },
         "apply": {
           "type": "menu",
           "open": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } },
           "submenu": { "uia": { "controlType": "MenuItem", "namePrefix": "エフォート" } },
-          "items": { "controlType": "RadioButton", "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" } }
+          "items": { "controlType": "RadioButton" }
         },
-        "read": { "hooks": true, "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
+        // 今の段は、モデルのボタンの名前「モデル：<モデル> <段>」の最後の語で読む
+        "read": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
       },
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
@@ -76,10 +79,12 @@
       "launch": { "path": "%LOCALAPPDATA%\\Programs\\GitHub Copilot\\github.exe" },
       // 入力欄は「Message」という名前の Edit。見つからなくても、Copilot は打った文字を入力欄に入れる
       "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
-      // 推論の強さは、キーで 1 段ずつ変える。段の並びは仮（モデルで変わる）
+      // 推論の強さは、キーで 1 段ずつ変える。段の並びはモデルで変わるので仮
       "effort": {
         "levels": ["high", "xhigh", "max"],
+        "names": { "high": "High", "xhigh": "Extra High", "max": "Max" },
         "apply": { "type": "stepKeys", "down": "Ctrl+Shift+8", "up": "Ctrl+Shift+9", "waitMs": 2000 },
+        // モデルのボタンの名前「<モデル> <段>, model and reasoning, …」で読む
         "read": { "uia": { "controlType": "Button", "nameContains": "model and reasoning" } }
       },
       "bindings": [

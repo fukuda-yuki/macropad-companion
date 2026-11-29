@@ -40,6 +40,9 @@ public sealed record Profile(
     /// <summary>How to find the input box, or null when the profile does not say.</summary>
     public FocusInputSpec? FocusInput { get; init; }
 
+    /// <summary>How to change the reasoning level, or null when the profile does not say.</summary>
+    public EffortConfig? Effort { get; init; }
+
     /// <summary>True when the process name matches. "claude", "claude.exe" and "Claude.EXE" are the same.</summary>
     public bool Matches(string processName)
     {

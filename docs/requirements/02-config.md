@@ -163,14 +163,15 @@
       "dictation": { "uia": { "controlType": "Button", "name": "長押しして録音" } },
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
+        "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" },
         "apply": {
           "type": "menu",              // 推論のメニューで選ぶ（D-026、要件 04 の 7 章）
           "open": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } },
           "submenu": { "uia": { "controlType": "MenuItem", "namePrefix": "エフォート" } },
-          "items": { "controlType": "RadioButton", "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" } }
+          "items": { "controlType": "RadioButton" }
         },
         // モデルのボタンの名前「モデル：<モデル> <推論の強さ>」の最後の語を読む（調査 03 の 4.1）
-        "read": { "hooks": true, "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
+        "read": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
       },
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
@@ -188,7 +189,8 @@
       // 入力欄は「Message」という名前の Edit（調査 04 の 4.1）。見つからなければ、入力欄の外で文字を打つ（00 の 4.2）
       "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
       "effort": {
-        "levels": "<#36 で確かめる>",
+        "levels": ["high", "xhigh", "max"],   // 仮。モデルで変わる（#36）
+        "names": { "high": "High", "xhigh": "Extra High", "max": "Max" },
         "apply": { "type": "stepKeys", "down": "Ctrl+Shift+8", "up": "Ctrl+Shift+9", "waitMs": 2000 },
         // モデルのボタンの名前「<モデル> <推論の強さ>, model and reasoning, …」から読む（調査 04 の 4.1）
         "read": { "uia": { "controlType": "Button", "nameContains": "model and reasoning" } }

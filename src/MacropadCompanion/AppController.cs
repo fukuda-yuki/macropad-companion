@@ -4,6 +4,7 @@ using MacropadCompanion.Config;
 using MacropadCompanion.Core.Bindings;
 using MacropadCompanion.Core.Config;
 using MacropadCompanion.Core.Diagnostics;
+using MacropadCompanion.Core.Effort;
 using MacropadCompanion.Core.Input;
 using MacropadCompanion.Input;
 using MacropadCompanion.Logging;
@@ -13,7 +14,7 @@ namespace MacropadCompanion;
 /// <summary>
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
-/// Built so far: bringToFront (#49), focusInput (#50). The other action types come in later issues.
+/// Built so far: bringToFront (#49), focusInput (#50), effort (#51). The other action types come in later issues.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -27,8 +28,18 @@ internal sealed class AppController : IDisposable
     readonly ActionRunner runner;
     readonly Action<Action> post;
 
+    readonly EffortStepper effort = new();
+    readonly System.Windows.Forms.Timer effortTimer = new();
+    readonly Dictionary<string, (Profile Profile, IntPtr Window)> effortWaiting = [];
+    readonly StateStore state;
+    readonly UI.Overlay overlay = new();
+
     public AppController(ConfigService configService, Action<Action> post)
     {
+        state = new StateStore(AppPaths.SettingsFolder);
+        state.Load();
+        foreach ((string profile, string level) in state.Effort) effort.Restore(profile, level);
+        effortTimer.Tick += (_, _) => OnEffortTimer();
         Config = configService;
         this.post = post;
         runner = new ActionRunner(post);
@@ -133,6 +144,9 @@ internal sealed class AppController : IDisposable
                             if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
                         });
                     break;
+                case EffortAction ea:
+                    OnEffort(r.Profile, ea, Record);
+                    break;
                 case null when r.Action.Type == "focusInput":
                     if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、入力欄がわかりません", "no-profile"); break; }
                     Profile current = r.Profile;
@@ -152,6 +166,82 @@ internal sealed class AppController : IDisposable
         }
     }
 
+    /// <summary>The knob turned or was pressed (U3; requirement 04). The overlay shows the change; the app changes after the hand stops.</summary>
+    void OnEffort(Profile? profile, EffortAction action, Action<string, string, long?> record)
+    {
+        if (profile?.Effort is not { } cfg)
+        {
+            record("前面のアプリに、推論の変え方の設定がありません", "no-effort", null);
+            return;
+        }
+        IntPtr window = WindowFinder.ForegroundRoot();
+        long now = Environment.TickCount64;
+        if (action.Set is not null)
+        {
+            EffortRequest? request = effort.Set(profile, cfg, action.Set);
+            overlay.ShowText($"{profile.Name} 推論: → {action.Set}", window, null);
+            if (request is not null) RunEffort(profile, cfg, request, window);
+            record($"推論を {action.Set} にします", "effort-set", null);
+            return;
+        }
+        EffortUpdate update = effort.Step(profile, cfg, action.Step, now);
+        overlay.ShowText(update.Display, window, update.ApplyAtMs is null ? 1500 : null);
+        if (update.ApplyAtMs is long at)
+        {
+            effortWaiting[profile.Id] = (profile, window);
+            ScheduleEffort(at);
+        }
+        record(update.Display, "effort-step", null);
+    }
+
+    void ScheduleEffort(long atMs)
+    {
+        effortTimer.Stop();
+        effortTimer.Interval = (int)Math.Clamp(atMs - Environment.TickCount64, 1, int.MaxValue);
+        effortTimer.Start();
+    }
+
+    void OnEffortTimer()
+    {
+        effortTimer.Stop();
+        long now = Environment.TickCount64;
+        foreach ((string id, (Profile profile, IntPtr window)) in effortWaiting.ToList())
+        {
+            EffortConfig cfg = profile.Effort!;
+            EffortRequest? request = effort.TakeRequest(profile, cfg, now);
+            if (request is null)
+            {
+                // Still turning, or a change is running: look again soon.
+                if (effort.HasPending(id)) ScheduleEffort(now + 100);
+                continue;
+            }
+            effortWaiting.Remove(id);
+            RunEffort(profile, cfg, request, window);
+        }
+    }
+
+    void RunEffort(Profile profile, EffortConfig cfg, EffortRequest request, IntPtr window)
+    {
+        runner.Enqueue("effort",
+            () => EffortDriver.Apply(window, profile, cfg, request),
+            problem => new EffortOutcome(null, false, problem),
+            (outcome, ms) =>
+            {
+                string text = effort.Finished(profile, cfg, outcome.Level, outcome.Confirmed);
+                if (outcome.Problem is not null) text += $"（{outcome.Problem}）";
+                overlay.ShowText(text, window, effort.HasPending(profile.Id) ? null : 1500);
+                state.SetEffort(effort.Snapshot());
+                Recent.Add(new InputRecord(DateTimeOffset.Now, "（推論）", "", PressKind.Press, null, profile.Id, "effort", text));
+                Log.Write("effort", ("profile", profile.Id), ("level", outcome.Level), ("confirmed", outcome.Confirmed),
+                    ("result", outcome.Problem is null ? "ok" : "failed"), ("ms", ms));
+                if (effort.HasPending(profile.Id))
+                {
+                    effortWaiting[profile.Id] = (profile, window);
+                    ScheduleEffort(Environment.TickCount64);
+                }
+            });
+    }
+
     /// <summary>Raise <see cref="Notice"/> from any thread.</summary>
     void Notify(string text, bool failure) => post(() => Notice?.Invoke(text, failure));
 
@@ -160,5 +250,8 @@ internal sealed class AppController : IDisposable
         pressTimer.Dispose();
         hotkeys.Dispose();
         runner.Dispose();
+        effortTimer.Dispose();
+        state.Dispose();
+        overlay.Dispose();
     }
 }
