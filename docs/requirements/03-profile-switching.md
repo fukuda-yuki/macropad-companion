@@ -88,7 +88,11 @@ U3（推論）と U4（入力欄へ移る）を Claude と Copilot の両方で�
 - プロファイルの `launch` に、起動のしかたを書く（設定の要件 02）。
   - `path`: exe の場所。`%LOCALAPPDATA%` などの環境変数を書ける。人ごとのフォルダの名前を設定に書かずに済み、サンプルをそのまま配れる。
   - `appId`: Microsoft Store の形で入っているアプリの ID。exe の場所の代わりに、この ID で起動する（推測）。
-- PC では、Claude Desktop は MSIX（ストアと同じ、パッケージの形）で、Copilot App はパッケージではない形で入っていた（実機、[調査 03 の 4.1](../research/03-claude-desktop.md)、[調査 04 の 4.1](../research/04-copilot-app.md)）。起動のしかたは #35 で決める。
+- PC では、Claude Desktop は MSIX（ストアと同じ、パッケージの形）で、Copilot App はパッケージではない形で入っていた（実機、[調査 03 の 4.1](../research/03-claude-desktop.md)、[調査 04 の 4.1](../research/04-copilot-app.md)）。
+- 決めた起動のしかた（#49）:
+  - Claude Desktop: `"appId": "Claude_pzs8sxrjxfjjc!Claude"`。PC の `Get-StartApps` で読んだ値（実機、2026-11-29）。常駐アプリは、Windows のパッケージのアプリを起動する仕組み（`IApplicationActivationManager`）で起動する。exe の場所は版ごとに変わるが、この ID は変わらない見込み（推測）。
+  - Copilot App: `"path": "%LOCALAPPDATA%\\Programs\\GitHub Copilot\\github.exe"`（実機で、この場所にあった）。
+  - `args` に、起動のときに渡す引数を書ける。
 
 ### 3.3 設定の書き方
 

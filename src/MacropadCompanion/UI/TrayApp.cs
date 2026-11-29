@@ -12,6 +12,7 @@ internal sealed class TrayApp : ApplicationContext
     readonly NotifyIcon tray;
     readonly ConfigService config;
     readonly AppController app;
+    readonly Apps.ForegroundWatcher foreground = new();
     DiagnosticsWindow? diagnostics;
 
     public static Icon AppIcon { get; } = LoadIcon();
@@ -19,8 +20,9 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp()
     {
         _ = invoker.Handle; // create the handle, so BeginInvoke works from other threads
-        config = new ConfigService(AppPaths.SettingsFolder, a => { if (!invoker.IsDisposed) invoker.BeginInvoke(a); });
-        app = new AppController(config);
+        Action<Action> post = a => { if (!invoker.IsDisposed) invoker.BeginInvoke(a); };
+        config = new ConfigService(AppPaths.SettingsFolder, post);
+        app = new AppController(config, post);
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem($"macropad-companion {AppPaths.Version}") { Enabled = false });
@@ -46,6 +48,10 @@ internal sealed class TrayApp : ApplicationContext
         bool first = true;
         config.Loaded += (result, _) => { Notify(result, first); first = false; };
         app.HotkeysChanged += NotifyHotkeys;
+        app.Notice += (text, failure) => Balloon(failure ? "うまくいきませんでした" : "macropad-companion", text, failure ? ToolTipIcon.Warning : ToolTipIcon.Info);
+        foreground.Changed += _ => ShowProfile();
+        config.Loaded += (_, _) => ShowProfile();
+        foreground.Check();
 
         Log.DeleteOld();
         Log.Write("start", ("version", AppPaths.Version));
@@ -69,6 +75,16 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (app.HotkeyFailures.Count > 0)
             Balloon("受け取れないキーがあります", string.Join(Environment.NewLine, app.HotkeyFailures.Take(2).Select(f => f.Text)), ToolTipIcon.Warning);
+    }
+
+    /// <summary>Show the profile of the foreground app in the tooltip of the tray icon (U2).</summary>
+    void ShowProfile()
+    {
+        AppConfig? c = app.Current;
+        string? process = foreground.Current;
+        Profile? p = c is null ? null : Core.Bindings.BindingResolver.FindProfile(c, process);
+        string text = $"macropad-companion: {(p is null ? "共通の割り当てだけ" : p.Name)}";
+        tray.Text = text.Length > 120 ? text[..120] : text;
     }
 
     static string Summary(IReadOnlyList<ConfigMessage> messages)
@@ -128,6 +144,7 @@ internal sealed class TrayApp : ApplicationContext
         if (disposing)
         {
             tray.Dispose();
+            foreground.Dispose();
             app.Dispose();
             config.Dispose();
             invoker.Dispose();

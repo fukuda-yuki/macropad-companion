@@ -34,6 +34,9 @@ public sealed record Profile(
     IReadOnlyDictionary<string, JNode> Sections,
     int Line)
 {
+    /// <summary>How to start the app when it is not running, or null when the profile does not say.</summary>
+    public LaunchSpec? Launch { get; init; }
+
     /// <summary>True when the process name matches. "claude", "claude.exe" and "Claude.EXE" are the same.</summary>
     public bool Matches(string processName)
     {
@@ -51,9 +54,24 @@ public sealed record Profile(
 /// <summary>An input and how it is pressed, mapped to an action. A null action turns a global binding off.</summary>
 public sealed record Binding(string Input, PressKind On, ActionSpec? Action, int Line);
 
-/// <summary>An action: its type and its node (the items of each type are read by the issue that runs it).</summary>
+/// <summary>
+/// How to start an app (requirement 03, chapter 3.2): an exe path (environment variables allowed),
+/// or the app ID of a packaged app such as Claude Desktop.
+/// </summary>
+public sealed record LaunchSpec(string? Path, string? AppId, string? Args);
+
+/// <summary>What bringToFront does when the app is already in front.</summary>
+public enum WhenFront { Nothing, NextWindow }
+
+/// <summary>The items of a bringToFront action (requirement 03, chapter 3.3).</summary>
+public sealed record BringToFrontAction(string ProfileId, bool Launch, WhenFront WhenFront);
+
+/// <summary>An action: its type and its node. Types that are already built also have their items read into <see cref="Details"/>.</summary>
 public sealed record ActionSpec(string Type, JNode Node)
 {
+    /// <summary>The checked items, for example a <see cref="BringToFrontAction"/>. Null for types not built yet.</summary>
+    public object? Details { get; init; }
+
     public static readonly IReadOnlyList<string> KnownTypes =
     [
         "bringToFront", "focusInput", "effort", "sendKeys", "typeText", "sequence",

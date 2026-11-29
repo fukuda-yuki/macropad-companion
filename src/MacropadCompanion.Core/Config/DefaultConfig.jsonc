@@ -44,6 +44,8 @@
       "id": "claude",
       "name": "Claude",
       "match": { "process": ["claude.exe"] },
+      // Claude Desktop はストアと同じ形（MSIX）で入るので、アプリの ID で起動する
+      "launch": { "appId": "Claude_pzs8sxrjxfjjc!Claude" },
       // 入力欄は、種類が Edit でクラスが ProseMirror の部品
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       // 音声入力は「長押しして録音」のボタンを押す
