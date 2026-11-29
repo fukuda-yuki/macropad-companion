@@ -2,7 +2,7 @@
 
 手持ちのマクロパッド（いまは DOIO KB16-01）を、AI エージェントのアプリ（Claude Desktop の Code タブ、GitHub Copilot App など）のための手元のコントローラーに変える、Windows の常駐アプリです。画面をほとんど出さず、タスクトレイに常駐します。パッドのキーの大半は VIA のままにして、このアプリは VIA ではできないことと、VIA では不自然になることだけを受け持ちます。
 
-> **いまの状態: 要件定義が終わり、設計と技術検証（M2）へ進むところ**。実装はまだ始めていません。最初に作る範囲（MVP）は [docs/requirements/01-use-cases.md](docs/requirements/01-use-cases.md) にあります。進め方は Issue [#1](https://github.com/fukuda-yuki/macropad-companion/issues/1) にまとめています。
+> **いまの状態: 設計と技術検証（M2）の段階**。本番のコードはまだ書いていません。いまは、不確かなところを小さな試作で確かめています。最初に作る範囲（MVP）は [docs/requirements/01-use-cases.md](docs/requirements/01-use-cases.md) にあります。M2 の進め方は Issue [#42](https://github.com/fukuda-yuki/macropad-companion/issues/42)、これまでの進め方は [#1](https://github.com/fukuda-yuki/macropad-companion/issues/1) にあります。
 
 ## どんなふうに使うか（ゴールの姿）
 
@@ -100,8 +100,8 @@ flowchart LR
 |---|---|---|
 | 0. 調査 | 似たツール、各アプリの操作手段、状態の受け取り方、入出力の手段、技術スタックを調べる | M0 調査 |
 | 1. 要件定義 | ユースケースと MVP の範囲、設定の仕組み、機能ごとの仕様、非機能要件、配布の方法を決める | M1 要件定義 |
-| 2. 設計と技術検証 | 方式を設計し、不確かなところは小さく試す | 要件定義のあとに作る |
-| 3. 実装 | MVP から作る | 同上 |
+| 2. 設計と技術検証 | 方式を設計し、不確かなところは小さく試す | M2 設計と技術検証（[#42](https://github.com/fukuda-yuki/macropad-companion/issues/42)） |
+| 3. 実装 | MVP から作る | M2 のあとに作る |
 
 調査の結果は `docs/research/`、要件定義は `docs/requirements/`、決めたことは [docs/DECISIONS.md](docs/DECISIONS.md) に残します。書き方のルールは [docs/README.md](docs/README.md)、用語は [docs/GLOSSARY.md](docs/GLOSSARY.md) にあります。
 

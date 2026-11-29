@@ -156,7 +156,7 @@
       "id": "claude",
       "name": "Claude",
       "match": { "process": ["claude.exe"] },   // 調査 03 の 4.1（実機）
-      "launch": { "path": "<M2 で決める>" },      // 版ごとに置き場所が変わる（調査 03 の 4.1）
+      "launch": { "path": "<#35 で決める>" },      // 版ごとに置き場所が変わる（調査 03 の 4.1）
       // 名前は画面の言語で変わり、ID は起動のたびに変わるので、種類とクラスで探す（調査 03 の 4.1）
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       // 音声入力のキーはなく、「長押しして録音」のボタンを押す（調査 03 の 4.1、U6）
@@ -166,7 +166,7 @@
         "apply": {
           "type": "menu",              // 推論のメニューで選ぶ
           "open": "Ctrl+Shift+E",
-          "items": "<#3 で確かめる>"   // メニューの項目の探し方
+          "items": "<#36 で確かめる>"   // メニューの項目の探し方
         },
         // モデルのボタンの名前「モデル：<モデル> <推論の強さ>」の最後の語を読む（調査 03 の 4.1）
         "read": { "hooks": true, "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
@@ -187,7 +187,7 @@
       // 入力欄は「Message」という名前の Edit（調査 04 の 4.1）。見つからなければ、入力欄の外で文字を打つ（00 の 4.2）
       "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
       "effort": {
-        "levels": "<#4 で確かめる>",
+        "levels": "<#36 で確かめる>",
         "apply": { "type": "stepKeys", "down": "Ctrl+Shift+8", "up": "Ctrl+Shift+9", "waitMs": 2000 },
         // モデルのボタンの名前「<モデル> <推論の強さ>, model and reasoning, …」から読む（調査 04 の 4.1）
         "read": { "uia": { "controlType": "Button", "nameContains": "model and reasoning" } }
@@ -226,10 +226,10 @@
 
 - 承認（U5）の許可と拒否は、どのアプリが前にあっても効くように、プロファイルではなく共通に置く（[要件 05 の 4.2](05-status-and-approval.md#42-キー)）。
 - Copilot では、音声入力は VIA の Ctrl+Space のままなので、`dictation` を書かない。F23 は Copilot では何もしない。
-- 「長押しして録音」の名前は、Claude Desktop の画面の言語で変わる。名前で探すのは仮で、M2 の試作で探し方を決める。
+- 「長押しして録音」の名前は、Claude Desktop の画面の言語で変わる。名前で探すのは仮で、M2 の試作（#32）で探し方を決める。
 - `focusInput` の `fallback` の `typeToFocus` は、「入力欄の外で文字を打つと入力欄に入る」性質を使うやり方の仮の名前。
 - `className`、`namePrefix`、`nameContains` は、PC で読んだ結果（調査 03 と 04 の 4.1）に合わせて足した探し方の仮の名前。項目の名前は M2 の試作で確かめて決める。
-- 残りの `<…>`（推論のメニューの項目、Copilot の段の並び、起動のしかた）は、調査 03 の 7 章の確認と M2 で埋める。
+- 残りの `<…>`（推論のメニューの項目、Copilot の段の並び、起動のしかた）は、M2 の #35 と #36 で埋める。
 
 ## 8. 読み込みと、すぐ反映すること
 
@@ -291,13 +291,13 @@
 
 決まっていないこと:
 
-- アプリごとの値のうち、まだ確かめていないもの（Claude の起動のしかた、推論のメニューの項目、Copilot の段の並び）: #3 と M2
+- アプリごとの値のうち、まだ確かめていないもの（Claude の起動のしかた、推論のメニューの項目、Copilot の段の並び）: #35、#36
 - 部品の探し方の項目の名前（`className`、`namePrefix` など）: M2 の試作で決める
 - `.jsonc` と `$schema` の相対パスを VS Code が扱えるか: M2 で確かめる
 
 ## 13. ほかの Issue に回すこと
 
-- #3、#4: 7 章の `<…>` の値。PC で読んだ分は埋めた
+- #35、#36: 7 章の残りの `<…>` の値。#3、#4 で PC で読んだ分は埋めた
 - #11: プロファイルの選び方（タイトルの条件を足すか、固定のしかた）
 - #12: `effort` の書き方と、速く回したときの間引き → [要件 04](04-effort-stepping.md) で決めた
 - #13: `status` の書き方と、状態ごとの色 → [要件 05](05-status-and-approval.md) で決めた
