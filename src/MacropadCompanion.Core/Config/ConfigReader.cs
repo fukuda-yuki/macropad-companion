@@ -33,6 +33,8 @@ public static class ConfigReader
     static readonly string[] SnippetActionKeys = ["type", "name", "enter"];
     static readonly string[] ApproveActionKeys = ["type", "decision", "confirm"];
     static readonly string[] SendKeysActionKeys = ["type", "keys"];
+    static readonly string[] PressButtonActionKeys = ["type", "uia"];
+    static readonly string[] DictationKeys = ["uia", "stop", "focusFirst"];
     static readonly string[] StopActionKeys = ["type", "keys"];
 
     public static ConfigResult Read(string text)
@@ -187,7 +189,9 @@ public static class ConfigReader
         FocusInputSpec? focus = sections.TryGetValue("focusInput", out JNode? f) ? ReadFocusInput(ctx, f) : null;
         EffortConfig? effort = sections.TryGetValue("effort", out JNode? e) ? ReadEffort(ctx, e) : null;
         UiaQuery? send = sections.TryGetValue("sendButton", out JNode? sb) ? ReadUiaHolder(ctx, sb, "「sendButton」") : null;
-        UiaQuery? dictation = sections.TryGetValue("dictation", out JNode? dn) ? ReadUiaHolder(ctx, dn, "「dictation」") : null;
+        DictationSpec? dictation = sections.TryGetValue("dictation", out JNode? dn) ? ReadDictation(ctx, dn) : null;
+        if (dictation is { FocusFirst: true } && focus is null && !sections.ContainsKey("focusInput"))
+            ctx.Error(dn!["focusFirst"]!.Line, $"「focusFirst」がありますが、プロファイル「{id}」に入力欄の探し方（「focusInput」）がありません。");
 
         List<Binding> bindings = ReadBindings(ctx, p["bindings"], inputs, allowNullAction: true);
         foreach (Binding b in bindings.Where(b => b.Action?.Details is EffortAction))
@@ -311,6 +315,19 @@ public static class ConfigReader
         ctx.CheckKeys(holder, ["uia"], where);
         if (holder["uia"] is not { } u) { ctx.Error(holder.Line, $"{where}に「uia」がありません。"); return null; }
         return ReadUia(ctx, u, $"{where}の「uia」");
+    }
+
+    /// <summary>The record button, the button that ends a recording (if another), and whether to go to the input box first (D-047).</summary>
+    static DictationSpec? ReadDictation(Context ctx, JNode d)
+    {
+        int before = ctx.ErrorCount;
+        ctx.CheckKeys(d, DictationKeys, "「dictation」");
+        UiaQuery? button = null;
+        if (d["uia"] is { } u) button = ReadUia(ctx, u, "「dictation」の「uia」");
+        else ctx.Error(d.Line, "「dictation」に「uia」がありません。");
+        UiaQuery? stop = d["stop"] is { } s ? ReadUiaHolder(ctx, s, "「dictation」の「stop」") : null;
+        bool focusFirst = ctx.OptionalBool(d, "focusFirst", "「dictation」の「focusFirst」") ?? false;
+        return button is null || ctx.ErrorCount > before ? null : new DictationSpec(button, stop, focusFirst);
     }
 
     static Input.KeyChord? ReadChord(Context ctx, JNode obj, string key)
@@ -442,9 +459,22 @@ public static class ConfigReader
             "snippet" => ReadSnippetAction(ctx, a) is { } one ? new ActionSpec(type, a) { Details = one } : null,
             "approve" => ReadApproveAction(ctx, a) is { } ap ? new ActionSpec(type, a) { Details = ap } : null,
             "sendKeys" => ReadSendKeysAction(ctx, a) is { } sk ? new ActionSpec(type, a) { Details = sk } : null,
+            "pressButton" => ReadPressButtonAction(ctx, a) is { } pb ? new ActionSpec(type, a) { Details = pb } : null,
             "stop" => ReadStopAction(ctx, a) is { } st ? new ActionSpec(type, a) { Details = st } : null,
             _ => new ActionSpec(type, a),
         };
+    }
+
+    /// <summary>The button to press in the app in front (D-046).</summary>
+    static PressButtonAction? ReadPressButtonAction(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, PressButtonActionKeys, "「pressButton」のアクション");
+        if (a["uia"] is not { } u)
+        {
+            ctx.Error(a.Line, "「pressButton」のアクションに「uia」（押すボタンの探し方）がありません。例: \"uia\": { \"controlType\": \"Button\", \"name\": \"セッションレール\" }");
+            return null;
+        }
+        return ReadUia(ctx, u, "「pressButton」の「uia」") is { } query ? new PressButtonAction(query) : null;
     }
 
     /// <summary>Keys to send to the app in front: one key such as "Ctrl+Alt+B", or several to send one after another.</summary>

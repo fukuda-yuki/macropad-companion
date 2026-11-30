@@ -18,7 +18,8 @@ namespace MacropadCompanion;
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
 /// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), snippet (D-039), dictation (#55),
-/// the status from the hooks and goToWaiting (#53), approve (#54), sendKeys (#82), clearInput and stop (D-044).
+/// the status from the hooks and goToWaiting (#53), approve (#54), sendKeys (#82), clearInput and stop (D-044),
+/// pressButton (D-046).
 /// The other action types come in later issues.
 /// The app shows a notice only for an error (D-045): a success is seen in the other app itself.
 /// </summary>
@@ -274,6 +275,16 @@ internal sealed class AppController : IDisposable
                         (outcome, ms) =>
                         {
                             Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                            if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
+                        });
+                    break;
+                case PressButtonAction pb:
+                    IntPtr buttonWindow = WindowFinder.ForegroundRoot();
+                    runner.Enqueue(r.Action.Type,
+                        () => ButtonPresser.Press(buttonWindow, pb.Uia),
+                        (outcome, ms) =>
+                        {
+                            Record(outcome.Message, outcome.Code ?? (outcome.Ok ? "ok" : "failed"), ms);
                             if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
                         });
                     break;

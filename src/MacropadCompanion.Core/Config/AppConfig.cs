@@ -77,8 +77,8 @@ public sealed record Profile(
     /// </summary>
     public UiaQuery? SendButton { get; init; }
 
-    /// <summary>The record button for dictation (U6), or null. Pressing it starts recording, and again stops it.</summary>
-    public UiaQuery? Dictation { get; init; }
+    /// <summary>How dictation starts and stops (U6), or null: the record button, and what to do before it is pressed.</summary>
+    public DictationSpec? Dictation { get; init; }
 
     /// <summary>True when the process name matches. "claude", "claude.exe" and "Claude.EXE" are the same.</summary>
     public bool Matches(string processName)
@@ -118,9 +118,15 @@ public sealed record ActionSpec(string Type, JNode Node)
     public static readonly IReadOnlyList<string> KnownTypes =
     [
         "bringToFront", "focusInput", "effort", "sendKeys", "typeText", "sequence",
-        "approve", "goToWaiting", "snippets", "snippet", "dictation", "clearInput", "stop", "profile", "run",
+        "approve", "goToWaiting", "snippets", "snippet", "dictation", "clearInput", "stop", "pressButton", "profile", "run",
     ];
 }
+
+/// <summary>
+/// The pressButton action: press one button of the app in front, found by UI Automation (D-046). For a part of the
+/// screen that has no key, or whose key differs from view to view (the right panel of Claude Desktop).
+/// </summary>
+public sealed record PressButtonAction(UiaQuery Uia);
 
 /// <summary>The keys of a sendKeys action, sent to the app in front one after another (requirement 02, chapter 6).</summary>
 public sealed record SendKeysAction(IReadOnlyList<KeyChord> Keys)
