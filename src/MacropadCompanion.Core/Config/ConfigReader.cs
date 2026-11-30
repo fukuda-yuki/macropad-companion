@@ -107,9 +107,12 @@ public static class ConfigReader
 
         StatusNotify notify = StatusNotify.Default;
         JNode? status = root["status"];
+        // Only "notify" is read. Other items (and typing mistakes) load, but do nothing: say so (#99).
+        if (status is { Kind: JKind.Object }) WarnUnknown(ctx, status, ["notify"], "「status」");
         if (status is not null && ctx.Expect(status, JKind.Object, "「status」")
             && status["notify"] is { } n && ctx.Expect(n, JKind.Object, "「status」の「notify」"))
         {
+            WarnUnknown(ctx, n, ["permission", "input", "done", "error"], "「status」の「notify」");
             notify = new StatusNotify(
                 ctx.OptionalBool(n, "permission", "「notify」の「permission」") ?? notify.Permission,
                 ctx.OptionalBool(n, "input", "「notify」の「input」") ?? notify.Input,
@@ -445,6 +448,14 @@ public static class ConfigReader
         return list;
     }
 
+    /// <summary>A warning for each item this version does not read: it loads, but has no effect (#99).</summary>
+    static void WarnUnknown(Context ctx, JNode obj, string[] known, string where)
+    {
+        foreach (JProperty p in obj.Properties)
+            if (!known.Contains(p.Name))
+                ctx.Warn(p.Line, NameSuggester.WithHint($"{where}の「{p.Name}」は、この版では読みません。書いても効きません。", p.Name, known));
+    }
+
     static ActionSpec? ReadAction(Context ctx, JNode a)
     {
         if (!ctx.Expect(a, JKind.Object, "「action」")) return null;
@@ -455,6 +466,8 @@ public static class ConfigReader
             ctx.Error(a["type"]!.Line, NameSuggester.WithHint($"「{type}」という種類のアクションはありません。", type, ActionSpec.KnownTypes));
             return null;
         }
+        if (ActionSpec.NotBuiltTypes.Contains(type))
+            ctx.Warn(a["type"]!.Line, $"「{type}」のアクションは、まだ作っていません。このキーを押しても何も起きません。");
         return type switch
         {
             "bringToFront" => ReadBringToFront(ctx, a) is { } b ? new ActionSpec(type, a) { Details = b } : null,

@@ -120,6 +120,9 @@ public sealed record ActionSpec(string Type, JNode Node)
         "bringToFront", "focusInput", "effort", "sendKeys", "typeText", "sequence",
         "approve", "goToWaiting", "snippets", "snippet", "dictation", "clearInput", "stop", "pressButton", "profile", "run",
     ];
+
+    /// <summary>Types that the settings may name but this version does not do yet (#82, #99).</summary>
+    public static readonly IReadOnlyList<string> NotBuiltTypes = ["typeText", "sequence", "profile", "run"];
 }
 
 /// <summary>
