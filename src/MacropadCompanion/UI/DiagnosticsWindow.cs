@@ -83,6 +83,7 @@ internal sealed class DiagnosticsWindow : Form
     void RefreshList()
     {
         if (IsDisposed) return;
+        RefreshProblems(); // the hooks line shows the time of the last event
         list.BeginUpdate();
         list.Items.Clear();
         foreach (InputRecord r in app.Recent.Items)
@@ -108,7 +109,8 @@ internal sealed class DiagnosticsWindow : Form
             _ => "設定: 誤りがあります。割り当てなしで動いています",
         };
         status.Text = $"{state}　｜　受け取るキー: {app.Config.Current?.Pad.Inputs.Count ?? 0} 個　｜　"
-            + $"キーの繰り返し: {app.Repeat.DelayMs} ミリ秒後から {app.Repeat.IntervalMs} ミリ秒ごと　｜　{app.Config.ConfigPath}";
+            + $"キーの繰り返し: {app.Repeat.DelayMs} ミリ秒後から {app.Repeat.IntervalMs} ミリ秒ごと　｜　{app.Config.ConfigPath}"
+            + Environment.NewLine + app.HooksSummary;
 
         var lines = new List<string>();
         if (result is not null)

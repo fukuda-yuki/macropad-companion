@@ -640,6 +640,7 @@ internal sealed class AppController : IDisposable
 
     void OnHookEvent(HookEvent e, HookServer.PermissionWait? wait)
     {
+        lastHookEventAt = DateTimeOffset.Now;
         long now = Environment.TickCount64;
         // A later event of the session means the permission was answered on the screen: close those requests.
         foreach (PendingPermission gone in approvals.OnSessionEvent(e.App, e.SessionId, e.EventName))
@@ -758,6 +759,29 @@ internal sealed class AppController : IDisposable
     }
 
     /// <summary>The token and port for the hooks in Claude's settings.json.</summary>
+    DateTimeOffset? lastHookEventAt;
+
+    /// <summary>
+    /// One line for the diagnostics window (requirement 06, chapter 3.4; #103): whether the receiver listens,
+    /// whether the hooks are in Claude's settings.json with this port and token, and when the last event came.
+    /// </summary>
+    public string HooksSummary
+    {
+        get
+        {
+            (int port, string token) = HookAddress;
+            string listening = hooks is null ? "受け口: 動いていません" : $"受け口: 127.0.0.1:{port} で待っています";
+            string file = Hooks.ClaudeHooksFile.State(port, token) switch
+            {
+                HooksFileState.Current => "Claude の hooks: 入っています",
+                HooksFileState.Stale => "Claude の hooks: 入っていますが、合言葉かポートが古いです",
+                _ => "Claude の hooks: 入っていません（メニューで入れられます）",
+            };
+            string last = lastHookEventAt is DateTimeOffset at ? $"最後の知らせ: {at.ToLocalTime():HH:mm:ss}" : "最後の知らせ: まだありません";
+            return $"{listening}　｜　{file}　｜　{last}";
+        }
+    }
+
     public (int Port, string Token) HookAddress => (config?.Options.HooksPort ?? ConfigOptions.Default.HooksPort, hookToken);
 
     /// <summary>Bring the app of a session to the front, with the profile whose id is the app's name.</summary>
