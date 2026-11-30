@@ -94,4 +94,27 @@ public sealed class HooksInstallerTests
         root["hooks"]!.AsObject().Remove("SessionEnd");
         Assert.AreEqual(HooksFileState.Stale, HooksInstaller.StateOf(root.ToJsonString(), 47613, "tok"));
     }
+
+    /// <summary>#96: the text "/macropad-companion/" outside the hooks, such as a permission rule for a folder.</summary>
+    [TestMethod]
+    [DataRow("""{ "permissions": { "allow": ["Read(//c/Users/me/src/macropad-companion/**)"] } }""")]
+    [DataRow("""{ "permissions": { "allow": ["Read(//c/x/macropad-companion/**)"] }, "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "echo /macropad-companion/" } ] } ] } }""")]
+    [DataRow("""{ "env": { "NOTE": "/macropad-companion/" }, "hooks": "broken" }""")]
+    public void TheTextElsewhereIsNotTheHooks(string text)
+    {
+        Assert.IsFalse(HooksInstaller.IsInstalled(text));
+        Assert.AreEqual(HooksFileState.NotInstalled, HooksInstaller.StateOf(text, 47613, "tok"));
+    }
+
+    [TestMethod]
+    public void InstalledHooksNextToSuchTextAreFound()
+    {
+        string text = """{ "permissions": { "allow": ["Read(//c/x/macropad-companion/**)"] } }""";
+        string installed = HooksInstaller.Install(text, 47613, "tok").Text!;
+        Assert.IsTrue(HooksInstaller.IsInstalled(installed));
+        Assert.AreEqual(HooksFileState.Current, HooksInstaller.StateOf(installed, 47613, "tok"));
+        string removed = HooksInstaller.Uninstall(installed).Text!;
+        Assert.IsFalse(HooksInstaller.IsInstalled(removed));
+        StringAssert.Contains(removed, "Read(//c/x/macropad-companion/**)");
+    }
 }

@@ -86,8 +86,19 @@ public static class HooksInstaller
 
     static string UrlOf(int port, string name) => $"http://127.0.0.1:{port}{HookProtocol.PathPrefix}{name}";
 
-    /// <summary>True when the text has the app's hooks.</summary>
-    public static bool IsInstalled(string? current) => current is not null && current.Contains(Marker, StringComparison.Ordinal);
+    /// <summary>
+    /// True when the "hooks" section has at least one hook of the app (an http hook whose URL has the app's path).
+    /// The text "/macropad-companion/" elsewhere, such as in a permission rule for a folder, does not count (#96).
+    /// </summary>
+    public static bool IsInstalled(string? current)
+    {
+        if (current is null || !current.Contains(Marker, StringComparison.Ordinal)) return false;
+        (JsonObject? root, _) = Parse(current);
+        if (root?["hooks"] is not JsonObject hooks) return false;
+        return hooks.Select(kv => kv.Value).OfType<JsonArray>()
+            .SelectMany(groups => groups.SelectMany(g => g?["hooks"] as JsonArray ?? []))
+            .Any(IsOurs);
+    }
 
     static (JsonObject?, string?) Parse(string? text)
     {
