@@ -30,7 +30,7 @@ public sealed record AppSettings(IReadOnlyList<Snippet> Snippets)
     /// <summary>
     /// The snippet that a key puts in (D-039, D-040): found by its name in these snippets, else in the first ones,
     /// so that a key added in a newer version works before the owner adds its snippet. The key's "enter" wins
-    /// over the snippet's own: the default config sends on a press and only puts the text in on a hold.
+    /// over the snippet's own: the default config only puts the text in on a press and sends on a hold (D-042).
     /// </summary>
     public Snippet? Resolve(SnippetAction action)
     {

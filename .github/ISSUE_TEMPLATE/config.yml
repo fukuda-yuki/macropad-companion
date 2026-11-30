@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 弱点の報告（非公開）
+    url: https://github.com/fukuda-yuki/macropad-companion/security/advisories/new
+    about: ほかの人に悪用されうる問題は、公開の Issue ではなく、こちらから知らせてください。

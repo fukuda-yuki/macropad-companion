@@ -1,0 +1,44 @@
+name: 不具合の報告
+description: アプリが思ったとおりに動かないとき
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        弱点（ほかの人に悪用されうる問題）は、ここに書かず、SECURITY.md の方法で知らせてください。
+        ログには、プロンプト、応答、コマンドの中身、決まり文句の文面、合言葉は入っていません。入っているのは、時刻、押したキーの名前、アクションの種類と結果、エラーです。
+  - type: textarea
+    id: what
+    attributes:
+      label: 起きたこと
+      description: どのキーを押したら、何が起きたか。何が起きると思っていたか。
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: アプリの版
+      description: タスクトレイのメニューのいちばん上（例: macropad-companion 0.10.0）
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows の版
+      description: 例: Windows 11 24H2
+  - type: input
+    id: target
+    attributes:
+      label: 対象のアプリとその版
+      description: 例: Claude Desktop 8.19396（表示は英語）、GitHub Copilot App 1.5.0
+  - type: input
+    id: pad
+    attributes:
+      label: パッド
+      description: 例: DOIO KB16-01、割り当て v3.4
+  - type: textarea
+    id: log
+    attributes:
+      label: ログ（あれば）
+      description: メニューの「ログのフォルダを開く」で開ける、その日のファイルの、起きたころの行
+      render: text

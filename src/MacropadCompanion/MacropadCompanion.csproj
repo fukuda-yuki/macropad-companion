@@ -15,6 +15,7 @@
     <RootNamespace>MacropadCompanion</RootNamespace>
     <Product>macropad-companion</Product>
     <Description>Companion app for a macro pad, for Claude Desktop and the GitHub Copilot app</Description>
+    <Copyright>Copyright (c) 2026 Yuki Fukuda</Copyright>
     <Version>0.1.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
