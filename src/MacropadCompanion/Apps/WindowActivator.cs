@@ -6,10 +6,11 @@ using MacropadCompanion.Native;
 namespace MacropadCompanion.Apps;
 
 /// <summary>What came of an action, in words for the owner.</summary>
-internal sealed record ActionOutcome(bool Ok, string Message)
+/// <param name="Code">A short word for the log, such as "sent" or "draft", when "ok" or "failed" says too little. No text from other apps.</param>
+internal sealed record ActionOutcome(bool Ok, string Message, string? Code = null)
 {
-    public static ActionOutcome Done(string message) => new(true, message);
-    public static ActionOutcome Failed(string message) => new(false, message);
+    public static ActionOutcome Done(string message, string? code = null) => new(true, message, code);
+    public static ActionOutcome Failed(string message, string? code = null) => new(false, message, code);
 }
 
 /// <summary>

@@ -21,7 +21,8 @@ public sealed class SnippetTyperTests
         Form? form;
         TextBox? box;
 
-        public Target(string startText)
+        /// <param name="takesEnter">False for an app that does not send on Enter, to check that the app says so.</param>
+        public Target(string startText, bool takesEnter = true)
         {
             thread = new Thread(() =>
             {
@@ -34,7 +35,7 @@ public sealed class SnippetTyperTests
                     if (e.KeyCode != Keys.Enter) return;
                     e.SuppressKeyPress = true;
                     if (e.Shift) { box.SelectedText = "\r\n"; return; }
-                    if (box.TextLength == 0) return;
+                    if (box.TextLength == 0 || !takesEnter) return;
                     sent.Add(box.Text);
                     box.Clear();
                 };
@@ -85,6 +86,18 @@ public sealed class SnippetTyperTests
         Until(() => target.Sent.Length > 0);
         CollectionAssert.AreEqual(new[] { "続けてください。カタカナとABC" }, target.Sent, o.Message);
         StringAssert.Contains(o.Message, "送信しました");
+        Assert.AreEqual("sent", o.Code);
+    }
+
+    [TestMethod]
+    public void SaysSoWhenEnterDidNotSend()
+    {
+        using var target = new Target("", takesEnter: false);
+        ActionOutcome o = SnippetTyper.Type(target.Handle, Profile(), new Snippet("続けて", "続けて", true));
+        Assert.IsFalse(o.Ok, o.Message);
+        Assert.AreEqual("send-unconfirmed", o.Code);
+        Assert.AreEqual("続けて", target.Text);
+        Assert.IsEmpty(target.Sent);
     }
 
     [TestMethod]
@@ -97,6 +110,7 @@ public sealed class SnippetTyperTests
         Assert.AreEqual("書きかけ続けて", target.Text);
         Assert.IsEmpty(target.Sent);
         StringAssert.Contains(o.Message, "書きかけ");
+        Assert.AreEqual("draft", o.Code);
     }
 
     [TestMethod]
@@ -104,7 +118,8 @@ public sealed class SnippetTyperTests
     {
         using var target = new Target("");
         ActionOutcome o = SnippetTyper.Type(target.Handle, Profile(withSendButton: false), new Snippet("続けて", "続けて", true));
-        Assert.IsTrue(o.Ok, o.Message);
+        Assert.IsFalse(o.Ok, o.Message);
+        Assert.AreEqual("box-unknown", o.Code);
         Until(() => target.Text == "続けて");
         Assert.AreEqual("続けて", target.Text);
         Assert.IsEmpty(target.Sent);
