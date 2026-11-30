@@ -21,16 +21,7 @@ internal static class InputFocuser
         if (WindowFinder.ForegroundRoot() != window)
             return ActionOutcome.Failed("前面のアプリが途中で変わったので、やめました");
 
-        List<AutomationElement> found;
-        try
-        {
-            found = UiaDriver.FindAll(window, spec.Uia);
-        }
-        catch (ElementNotAvailableException)
-        {
-            found = [];
-        }
-        AutomationElement? box = UiaDriver.Pick(found);
+        AutomationElement? box = UiaDriver.Pick(UiaDriver.FindAllWaiting(window, spec.Uia));
         if (box is null)
         {
             return spec.Fallback == FocusFallback.TypeToFocus

@@ -47,13 +47,25 @@ internal sealed class ActionRunner : IDisposable
             }
             catch (Exception e)
             {
-                // The type only: the message could hold text from other apps (D-015).
-                Log.Write("action-error", ("action", job.Name), ("type", e.GetType().FullName));
+                // The type and where in this app it happened; not the message, which could hold text from other apps (D-015).
+                Log.Write("action-error", ("action", job.Name), ("type", e.GetType().FullName), ("hresult", $"0x{e.HResult:X8}"), ("at", OwnFrame(e)));
                 outcome = job.Fail($"思わぬ誤りで止まりました（{e.GetType().Name}）");
             }
             long ms = sw.ElapsedMilliseconds;
             post(() => job.Done(outcome, ms));
         }
+    }
+
+    /// <summary>The innermost method of this app in the stack of the error, such as "EffortDriver.Expand", or null.</summary>
+    static string? OwnFrame(Exception e)
+    {
+        foreach (StackFrame frame in new StackTrace(e, false).GetFrames())
+        {
+            System.Reflection.MethodBase? m = frame.GetMethod();
+            if (m?.DeclaringType?.Namespace?.StartsWith("MacropadCompanion", StringComparison.Ordinal) == true)
+                return $"{m.DeclaringType.Name}.{m.Name}";
+        }
+        return null;
     }
 
     public void Dispose()

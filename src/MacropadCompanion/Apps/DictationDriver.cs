@@ -20,7 +20,7 @@ internal static class DictationDriver
 
         try
         {
-            AutomationElement? button = UiaDriver.Pick(UiaDriver.FindAll(window, query));
+            AutomationElement? button = UiaDriver.Pick(UiaDriver.FindAllWaiting(window, query));
             if (button is null) return ActionOutcome.Failed($"{profile.Name} の録音のボタンが見つかりませんでした（{query.Describe()}）");
 
             if (button.TryGetCurrentPattern(TogglePattern.Pattern, out object t))

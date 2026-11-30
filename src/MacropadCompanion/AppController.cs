@@ -27,6 +27,8 @@ internal sealed class AppController : IDisposable
     readonly System.Windows.Forms.Timer pressTimer = new();
     readonly KeyRepeat repeat = KeyRepeat.FromWindows(SystemInformation.KeyboardDelay, SystemInformation.KeyboardSpeed);
     readonly Dictionary<string, KeyChord> keysOfInputs = [];
+    KnobPulseFilter knobFilter = new(ConfigOptions.Default.KnobPulsesPerClick);
+    IReadOnlySet<string> knobInputs = new HashSet<string>();
     PressDetector? detector;
     AppConfig? config;
 
@@ -106,6 +108,8 @@ internal sealed class AppController : IDisposable
         config = result.Config;
         detector = new PressDetector(config, repeat);
         pressTimer.Stop();
+        knobFilter = new KnobPulseFilter(config.Options.KnobPulsesPerClick);
+        knobInputs = config.KnobInputs();
 
         StartHooks(config.Options.HooksPort);
 
@@ -123,6 +127,13 @@ internal sealed class AppController : IDisposable
     void OnKeyDown(string input, KeyChord key, long nowMs)
     {
         if (detector is null) return;
+        // The pad sends a knob key twice for one click: count the click once (#69).
+        if (knobInputs.Contains(input) && !knobFilter.Pass(input, nowMs))
+        {
+            Recent.Add(new InputRecord(DateTimeOffset.Now, input, key.Text, PressKind.Press, null, null, null, "1 目盛りの 2 回目なので、数えません"));
+            Log.Write("input", ("input", input), ("result", "knob-extra-pulse"));
+            return;
+        }
         Handle(detector.OnKey(input, nowMs));
         ScheduleTimer();
     }
@@ -291,8 +302,9 @@ internal sealed class AppController : IDisposable
                 overlay.ShowText(text, window, effort.HasPending(profile.Id) ? null : 1500);
                 state.SetEffort(effort.Snapshot());
                 Recent.Add(new InputRecord(DateTimeOffset.Now, "（推論）", "", PressKind.Press, null, profile.Id, "effort", text));
+                // The problem is the app's own text; the steps hold only step names and level ids (D-015).
                 Log.Write("effort", ("profile", profile.Id), ("level", outcome.Level), ("confirmed", outcome.Confirmed),
-                    ("result", outcome.Problem is null ? "ok" : "failed"), ("ms", ms));
+                    ("result", outcome.Problem is null ? "ok" : "failed"), ("ms", ms), ("problem", outcome.Problem), ("steps", outcome.Steps));
                 if (effort.HasPending(profile.Id))
                 {
                     effortWaiting[profile.Id] = (profile, window);
