@@ -22,6 +22,9 @@ internal sealed class TrayApp : ApplicationContext
 
     public static Icon AppIcon { get; } = LoadIcon();
 
+    readonly EventWaitHandle quitSignal;
+    readonly RegisteredWaitHandle quitWait;
+
     /// <summary>The tray item: ask, then put the first form of config.jsonc back and keep the old file (D-039).</summary>
     void ResetConfig()
     {
@@ -98,6 +101,10 @@ internal sealed class TrayApp : ApplicationContext
         foreground.Changed += _ => ShowProfile();
         config.Loaded += (_, _) => ShowProfile();
         foreground.Check();
+
+        // "macropad-companion.exe --quit" sets this event: quit the same way as the menu item (D-053).
+        quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Program.QuitEventName);
+        quitWait = ThreadPool.RegisterWaitForSingleObject(quitSignal, (_, _) => post(() => { Log.Write("quit", ("by", "command")); ExitThread(); }), null, Timeout.Infinite, executeOnlyOnce: true);
 
         Log.DeleteOld();
         Log.Write("start", ("version", AppPaths.Version));
@@ -344,6 +351,8 @@ internal sealed class TrayApp : ApplicationContext
         if (disposing && !disposed)
         {
             disposed = true;
+            quitWait.Unregister(null);
+            quitSignal.Dispose();
             tray.Dispose();
             foreground.Dispose();
             app.Dispose();
