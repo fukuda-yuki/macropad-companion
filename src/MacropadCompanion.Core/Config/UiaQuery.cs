@@ -65,5 +65,19 @@ public enum FocusFallback
     TypeToFocus,
 }
 
+/// <summary>
+/// The "dictation" section of a profile: the record button (U6).
+/// </summary>
+/// <param name="Button">
+/// The button that starts a recording. Without <paramref name="Stop"/> the same button also stops it, and it is
+/// found while it records too (Claude Desktop: it toggles, and its name changes).
+/// </param>
+/// <param name="Stop">
+/// The button that ends a recording and keeps what was said, in an app that swaps the record button for other
+/// buttons while it records (Copilot; D-047). The app records exactly while this button is on the screen.
+/// </param>
+/// <param name="FocusFirst">Move the keyboard focus to the input box before a recording starts (D-047).</param>
+public sealed record DictationSpec(UiaQuery Button, UiaQuery? Stop, bool FocusFirst);
+
 /// <summary>The "focusInput" section of a profile: how to find the input box (U4).</summary>
 public sealed record FocusInputSpec(UiaQuery Uia, FocusFallback Fallback);

@@ -11,7 +11,7 @@
     "inputs": {
       "knobC.left": "F13",
       "knobC.right": "F14",
-      "knobC.press": "F15",
+      "panel": "F15",
       "focusKey": "F16",
       "front.claude": "F17",
       "front.copilot": "F18",
@@ -77,10 +77,11 @@
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
-        { "input": "knobC.press", "action": { "type": "effort", "set": "high" } },
         { "input": "focusKey", "action": { "type": "focusInput" } },
         // 短く押すと録音の開始と停止。押し続けると、押している間だけ録音する
-        { "input": "dictation", "action": { "type": "dictation" } }
+        { "input": "dictation", "action": { "type": "dictation" } },
+        // 右の欄を開け閉めする。右の欄のボタンは、プロジェクトの画面とセッションの画面で別なので、今の画面にあるほうを押す
+        { "input": "panel", "action": { "type": "pressButton", "uia": { "controlType": "Button", "name": ["セッションレール", "サイドパネルの表示を切り替え"] } } }
       ]
     },
     {
@@ -91,6 +92,13 @@
       // 入力欄は「Message」という名前の Edit。見つからなくても、Copilot は打った文字を入力欄に入れる
       "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
       "sendButton": { "uia": { "controlType": "Button", "name": "Send message" } },
+      // 音声入力は「Start voice recording」のボタンを押す。録音中は、止めて文字を入れる「Use transcript」のボタンに変わる。
+      // 始める前に、入力欄へカーソルを入れる（入力欄の外で始めると、Copilot の録音がおかしくなるため）
+      "dictation": {
+        "uia": { "controlType": "Button", "namePrefix": "Start voice recording" },
+        "stop": { "uia": { "controlType": "Button", "name": "Use transcript" } },
+        "focusFirst": true
+      },
       // 推論の強さは、キーで 1 段ずつ変える。段の並びはモデルで変わるので仮
       "effort": {
         "levels": ["high", "xhigh", "max"],
@@ -103,6 +111,8 @@
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
         { "input": "focusKey", "action": { "type": "focusInput" } },
+        // 短く押すと録音の開始と停止。押し続けると、押している間だけ録音する。Claude と同じ押し方
+        { "input": "dictation", "action": { "type": "dictation" } },
         // 長押しで右のサイドバーを開け閉めする（前は VIA の R2C4 だった）
         { "input": "focusKey", "on": "hold", "action": { "type": "sendKeys", "keys": "Ctrl+Alt+B" } }
       ]

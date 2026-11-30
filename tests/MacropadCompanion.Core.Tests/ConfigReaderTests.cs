@@ -152,6 +152,38 @@ public sealed class ConfigReaderTests
         StringAssert.Contains(SingleError(Minimal.Replace(one, "{ \"type\": \"sendKeys\", \"keys\": 5 }")).Text, "keys");
     }
 
+    /// <summary>D-046: the button to press is found by UI Automation, with the same conditions as the other sections.</summary>
+    [TestMethod]
+    public void PressButtonReadsTheButtonToPress()
+    {
+        const string one = "{ \"type\": \"focusInput\" }";
+        var press = (PressButtonAction)Read(Minimal.Replace(one,
+            "{ \"type\": \"pressButton\", \"uia\": { \"controlType\": \"Button\", \"name\": [\"セッションレール\", \"サイドパネルの表示を切り替え\"] } }"))
+            .Config!.Profiles[0].Bindings[0].Action!.Details!;
+        Assert.AreEqual("Button", press.Uia.ControlType);
+        Assert.IsTrue(press.Uia.NameMatches("セッションレール"));
+        Assert.IsTrue(press.Uia.NameMatches("サイドパネルの表示を切り替え"));
+        Assert.IsFalse(press.Uia.NameMatches("サイドバーを非表示"));
+
+        StringAssert.Contains(SingleError(Minimal.Replace(one, "{ \"type\": \"pressButton\" }")).Text, "uia");
+        StringAssert.Contains(SingleError(Minimal.Replace(one, "{ \"type\": \"pressButton\", \"uia\": {} }")).Text, "探す条件");
+        StringAssert.Contains(SingleError(Minimal.Replace(one, "{ \"type\": \"pressButton\", \"uia\": { \"name\": \"x\" }, \"keys\": \"Ctrl+B\" }")).Text, "keys");
+    }
+
+    /// <summary>The right panel of Claude is one button in a project and another in a session: the default presses whichever is there.</summary>
+    [TestMethod]
+    public void TheDefaultClaudeProfilePressesThePanelButtonOfTheViewInFront()
+    {
+        ConfigResult r = Read(DefaultConfig.Text);
+        Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
+        Assert.AreEqual("F15", r.Config!.Pad.Inputs["panel"].Text);
+        Binding b = r.Config.Profiles.Single(p => p.Id == "claude").Bindings.Single(x => x.Input == "panel");
+        var press = (PressButtonAction)b.Action!.Details!;
+        Assert.IsTrue(press.Uia.NameMatches("セッションレール"));
+        Assert.IsTrue(press.Uia.NameMatches("サイドパネルの表示を切り替え"));
+        Assert.IsFalse(r.Config.Profiles.Single(p => p.Id == "copilot").Bindings.Any(x => x.Input == "panel")); // Copilot keeps Ctrl+Alt+B in VIA
+    }
+
     [TestMethod]
     public void OnlyErrorsNotifyUnlessTheSettingsSayMore()
     {

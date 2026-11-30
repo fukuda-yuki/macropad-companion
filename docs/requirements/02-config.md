@@ -102,6 +102,7 @@
 | `snippets` | 決まり文句の一覧を出す。ノブ C で選び、押すと入る（[要件 01 の 4 章](01-use-cases.md#4-決まり文句と常駐アプリの設定画面)）。v0.8.2 から既定の割り当てでは使わない | `prev`、`next`、`choose`（一覧で動かす、選ぶ入力）。文面は `app-settings.json` | 入れる（U12） |
 | `dictation` | 音声入力を始める、止める。短く押すと開始と停止。押し続けると、離したときに止まる（D-043）。やり方は、そのプロファイルの `dictation` で決める | なし | Should（U6） |
 | `clearInput` | 書きかけの入力欄を空にする（D-044）。入力欄にカーソルを移し、送信ボタンで文があるとわかったときだけ Ctrl+A と Backspace を送る。確かめられなければ何も送らない。プロファイルの `focusInput` と `sendButton` が要る | なし | 入れる |
+| `pressButton` | 前のアプリのボタンを 1 つ押す（D-046）。キーがない操作や、画面によってキーが違う操作に使う。ボタンが今の画面になければ、何もせずにエラーを知らせる。キーは送らない | `uia`（ボタンの探し方。7 章と同じ書き方。名前をいくつか書くと、今の画面にあるものを押す） | 入れる |
 | `stop` | 止める・断る（D-044）。前のアプリの許可待ちがあれば、確かめなしで断る。なければ、前のアプリに `keys` を送って答えを止める | `keys`（書かなければ `Esc`） | 入れる |
 | `profile` | プロファイルを固定する、固定をやめる | `mode`（`lock` か `unlock`） | 後回し |
 | `run` | ほかのプログラムを動かす | `path`、`args` | 後回し |
@@ -125,7 +126,7 @@
     "inputs": {
       "knobC.left": "F13",
       "knobC.right": "F14",
-      "knobC.press": "F15",
+      "panel": "F15",
       "focusKey": "F16",
       "front.claude": "F17",
       "front.copilot": "F18",
@@ -185,9 +186,10 @@
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
-        { "input": "knobC.press", "action": { "type": "effort", "set": "high" } },
         { "input": "focusKey", "action": { "type": "focusInput" } },
-        { "input": "dictation", "action": { "type": "dictation" } }
+        { "input": "dictation", "action": { "type": "dictation" } },
+        // 右の欄のボタンは、プロジェクトの画面とセッションの画面で別なので、今の画面にあるほうを押す（D-046）
+        { "input": "panel", "action": { "type": "pressButton", "uia": { "controlType": "Button", "name": ["セッションレール", "サイドパネルの表示を切り替え"] } } }
       ]
     },
     {
@@ -198,6 +200,13 @@
       // 入力欄は「Message」という名前の Edit（調査 04 の 4.1）。見つからなければ、入力欄の外で文字を打つ（00 の 4.2）
       "focusInput": { "uia": { "controlType": "Edit", "name": "Message" }, "fallback": "typeToFocus" },
       "sendButton": { "uia": { "controlType": "Button", "name": "Send message" } },   // 調査 04 の 4.1
+      // 録音中は、録音のボタンが「Cancel recording」と「Use transcript」に入れ替わる。止めるときは「Use transcript」を押す。
+      // 始める前に、入力欄へカーソルを入れる（D-047）
+      "dictation": {
+        "uia": { "controlType": "Button", "namePrefix": "Start voice recording" },
+        "stop": { "uia": { "controlType": "Button", "name": "Use transcript" } },
+        "focusFirst": true
+      },
       "effort": {
         "levels": ["high", "xhigh", "max"],   // 仮。モデルで変わる（#36）
         "names": { "high": "High", "xhigh": "Extra High", "max": "Max" },
@@ -208,7 +217,8 @@
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
-        { "input": "focusKey", "action": { "type": "focusInput" } }
+        { "input": "focusKey", "action": { "type": "focusInput" } },
+        { "input": "dictation", "action": { "type": "dictation" } }
       ]
     },
     {
@@ -238,7 +248,8 @@
 ```
 
 - 承認（U5）の許可と拒否は、どのアプリが前にあっても効くように、プロファイルではなく共通に置く（[要件 05 の 4.2](05-status-and-approval.md#42-キー)）。
-- Copilot では、音声入力は VIA の Ctrl+Space のままなので、`dictation` を書かない。F23 は Copilot では何もしない。
+- プロファイルの `dictation` には、録音のボタンの探し方（`uia`）を書く。録音中に別のボタンに入れ替わるアプリでは、止めるボタン（`stop` の `uia`）も書く。`focusFirst` を `true` にすると、録音を始める前に入力欄へカーソルを入れる（そのプロファイルの `focusInput` が要る）。入力欄へ移れなければ、録音を始めない（D-047）。
+- Copilot の音声入力は、v0.9.1 から常駐アプリが受け持つ（D-047）。それまでは VIA の Ctrl+Space だった。
 - 「長押しして録音」の名前は、Claude Desktop の画面の言語で変わる。名前で探すのは仮で、M2 の試作（#32）で探し方を決める。
 - `focusInput` の `fallback` の `typeToFocus` は、「入力欄の外で文字を打つと入力欄に入る」性質を使うやり方の仮の名前。
 - `className`、`namePrefix`、`nameContains` は、PC で読んだ結果（調査 03 と 04 の 4.1）に合わせて足した探し方の仮の名前。項目の名前は M2 の試作で確かめて決める。
