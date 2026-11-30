@@ -248,10 +248,14 @@ internal sealed class TrayApp : ApplicationContext
         base.ExitThreadCore();
     }
 
+    bool disposed;
+
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        // Runs more than once at exit; the second time, ActionRunner threw ObjectDisposedException (log, 2026-11-30).
+        if (disposing && !disposed)
         {
+            disposed = true;
             tray.Dispose();
             foreground.Dispose();
             app.Dispose();

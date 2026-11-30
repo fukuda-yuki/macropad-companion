@@ -68,8 +68,13 @@ internal sealed class ActionRunner : IDisposable
         return null;
     }
 
+    bool disposed;
+
+    /// <summary>Safe to call more than once: WinForms and the using in Main both dispose the app at exit (2026-11-30).</summary>
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
         queue.CompleteAdding();
         thread.Join(TimeSpan.FromSeconds(2));
         queue.Dispose();
