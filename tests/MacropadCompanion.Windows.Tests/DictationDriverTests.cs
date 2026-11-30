@@ -111,6 +111,9 @@ public sealed class DictationDriverTests
         Button? start, cancel, use;
         TextBox? message;
         bool recording, focusInBoxAtStart, used, cancelled;
+        // Which text box had the focus last. Pressing a WinForms button from outside can move the focus to the
+        // button itself, so "the box has the focus now" is not what the click handler can ask.
+        TextBox? lastBox;
 
         public CopilotTarget()
         {
@@ -128,7 +131,9 @@ public sealed class DictationDriverTests
                     start.Visible = !rec;
                     cancel.Visible = use.Visible = rec;
                 }
-                start.Click += (_, _) => { focusInBoxAtStart = message.Focused; Show(true); };
+                message.Enter += (_, _) => lastBox = message;
+                canvas.Enter += (_, _) => lastBox = canvas;
+                start.Click += (_, _) => { focusInBoxAtStart = lastBox == message; Show(true); };
                 cancel.Click += (_, _) => { cancelled = true; Show(false); };
                 use.Click += (_, _) => { used = true; Show(false); };
                 form.Controls.AddRange([start, cancel, use, message, canvas]);
@@ -147,7 +152,7 @@ public sealed class DictationDriverTests
         public bool FocusWasInTheBoxAtStart => (bool)form!.Invoke(() => focusInBoxAtStart);
         public bool UsedTranscript => (bool)form!.Invoke(() => used);
         public bool Cancelled => (bool)form!.Invoke(() => cancelled);
-        public bool FocusIsInTheBox => (bool)form!.Invoke(() => message!.Focused);
+        public bool FocusIsInTheBox => (bool)form!.Invoke(() => lastBox == message);
 
         public void Dispose()
         {
@@ -172,7 +177,7 @@ public sealed class DictationDriverTests
         ActionOutcome start = DictationDriver.Toggle(target.Handle, Profile(Copilot, MessageBox));
         Assert.IsTrue(start.Ok, start.Message);
         Assert.IsTrue(target.Recording);
-        Assert.IsTrue(target.FocusWasInTheBoxAtStart, "the focus must be in the input box when the recording starts");
+        Assert.IsTrue(target.FocusWasInTheBoxAtStart, "the focus must go to the input box before the recording starts");
         StringAssert.Contains(start.Message, "始めました");
 
         // The record button is gone now. The second press finds "Use transcript", which keeps what was said.
