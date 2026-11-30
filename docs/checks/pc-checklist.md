@@ -10,6 +10,8 @@
 
 ## 入れ方
 
+新しい PC で使い始めるときの、くわしい手順は [入れ方](../install.md) にあります。ここには、確かめの前にすることだけを書きます。
+
 1. [Releases](https://github.com/fukuda-yuki/macropad-companion/releases) から `macropad-companion.exe` を落とす。
 2. `%LOCALAPPDATA%\Programs\macropad-companion\` に置いて、ダブルクリックする。
 3. SmartScreen の画面（「Windows によって PC が保護されました」）が出たら、「詳細情報」を押してから「実行」を押す。
