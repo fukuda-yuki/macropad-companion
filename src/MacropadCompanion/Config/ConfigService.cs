@@ -54,6 +54,8 @@ internal sealed class ConfigService : IDisposable
         watcher.Changed += OnFileEvent;
         watcher.Created += OnFileEvent;
         watcher.Renamed += OnFileEvent;
+        // A deleted config.jsonc is read again too: the read finds no file and writes the first form back (#84).
+        watcher.Deleted += OnFileEvent;
         watcher.Error += (_, _) => post(Schedule);
         watcher.EnableRaisingEvents = true;
     }
@@ -108,7 +110,7 @@ internal sealed class ConfigService : IDisposable
             }
             catch (FileNotFoundException)
             {
-                error = "設定ファイルがありません。メニューの「設定を読み直す」で、サンプルを書き出します。";
+                error = "設定ファイルがなく、最初の形も書き出せませんでした。設定のフォルダに書き込めるかを確かめてください。";
                 WriteIfMissing(ConfigPath, DefaultConfig.Text);
                 if (attempt >= 1) return null;
             }

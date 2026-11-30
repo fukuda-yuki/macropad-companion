@@ -78,6 +78,24 @@ public sealed class ConfigServiceTests
         Assert.HasCount(1, service.Current!.Pad.Inputs);
     });
 
+    /// <summary>#84: the file was deleted, or moved out of the folder, while the app runs.</summary>
+    [TestMethod]
+    public void ADeletedFileComesBackInItsFirstForm() => Sta.Run(() =>
+    {
+        using var invoker = new Control();
+        _ = invoker.Handle;
+        using var service = new ConfigService(folder, a => invoker.BeginInvoke(a));
+        service.Start();
+        File.WriteAllText(service.ConfigPath, "{ \"version\": 1, \"pad\": { \"inputs\": { \"a\": \"F13\" } } }");
+        Assert.IsTrue(Sta.PumpUntil(() => service.Current?.Pad.Inputs.Count == 1, 5000), "the owner's file was not read");
+
+        File.Delete(service.ConfigPath);
+        Assert.IsTrue(Sta.PumpUntil(() => File.Exists(service.ConfigPath) && service.Current?.Pad.Inputs.Count > 1, 5000),
+            "the first form was not written back and read");
+        Assert.AreEqual(DefaultConfig.Text, File.ReadAllText(service.ConfigPath));
+        Assert.IsTrue(service.LastResult!.Ok, string.Join("\n", service.LastResult.Errors));
+    });
+
     [TestMethod]
     public void SeveralWritesInAShortTimeAreReadOnce() => Sta.Run(() =>
     {
