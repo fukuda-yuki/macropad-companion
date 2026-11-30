@@ -17,6 +17,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The whole history and the tags, to compare with the previous release (#98).
+          fetch-depth: 0
 
       - name: Read the tag
         id: tag
@@ -79,6 +82,26 @@ jobs:
             echo '```'
             cat out/SHA256SUMS.txt
             echo '```'
+            echo
+            echo "## 設定とパッド"
+            echo
+            prev="$(git tag --list 'v*' --sort=-v:refname | grep -v -x "${GITHUB_REF_NAME}" | head -n 1)"
+            config="src/MacropadCompanion.Core/Config/DefaultConfig.jsonc"
+            if [[ -z "${prev}" ]]; then
+              echo "- 初期設定: 最初の版です。"
+            elif git diff --quiet "${prev}" "${GITHUB_REF_NAME}" -- "${config}"; then
+              echo "- 初期設定（最初に作られる \`config.jsonc\`）: ${prev} から変わっていません。そのまま入れ替えられます。"
+            else
+              echo "- 初期設定（最初に作られる \`config.jsonc\`）: ${prev} から変わりました。新しい割り当てを使うときは、メニューの「設定ファイルを最初の形に戻す」を選びます。自分で直したところは、戻したあとに書き直します。[変わったところ](https://github.com/${GITHUB_REPOSITORY}/compare/${prev}...${GITHUB_REF_NAME})（\`DefaultConfig.jsonc\` を見ます）"
+            fi
+            layout="$(ls tools/via/layouts/*.layout.json | sort -V | tail -n 1)"
+            echo "- パッド（DOIO KB16-01）の割り当て: [\`$(basename "${layout}")\`](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/${layout})"
+            if [[ -n "${prev}" ]] && ! git diff --quiet "${prev}" "${GITHUB_REF_NAME}" -- tools/via/layouts; then
+              echo "  - ${prev} から変わりました。VIA で読み込み直します（[入れ方の 4 章](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/install.md)）。"
+            fi
+            if [[ "${{ steps.tag.outputs.kind }}" == "full" ]]; then
+              echo "- 同じ大きい番号（1.x など）の間は、前の版の \`config.jsonc\` をそのまま読めます（D-052）。"
+            fi
             echo
             echo "この下は、前の版からマージしたプルリクエストの一覧です（GitHub が自動で作ります）。"
           } > notes.md
