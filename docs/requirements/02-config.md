@@ -148,11 +148,11 @@
       // 長押しで拒否。拒否は取り返しがつくので、2 回目を待たない（D-040）
       { "input": "approve", "on": "hold", "action": { "type": "approve", "decision": "deny", "confirm": false } },
       // 1 つのキーで 1 つの決まり文句（D-039）。名前は設定画面の決まり文句の名前
-      // 押すと入れて送り、長押しすると入れるだけ（D-040）
-      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": true } },
-      { "input": "snippet1", "on": "hold", "action": { "type": "snippet", "name": "続けて", "enter": false } },
-      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明", "enter": true } },
-      { "input": "snippet2", "on": "hold", "action": { "type": "snippet", "name": "日本語で説明", "enter": false } }
+      // 押すと入れるだけ、長押しすると入れて送る（D-042）
+      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": false } },
+      { "input": "snippet1", "on": "hold", "action": { "type": "snippet", "name": "続けて", "enter": true } },
+      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明", "enter": false } },
+      { "input": "snippet2", "on": "hold", "action": { "type": "snippet", "name": "日本語で説明", "enter": true } }
     ]
   },
 
