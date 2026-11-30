@@ -21,6 +21,8 @@ namespace MacropadCompanion.Apps;
 internal static class SnippetTyper
 {
     const int ArriveWaitMs = 800;
+    const int SettleMs = 120;
+    const int SentWaitMs = 1500;
 
     /// <summary>Whether the input box was empty, as the send button shows it.</summary>
     internal enum BoxState { Empty, HasText, Unknown }
@@ -36,7 +38,9 @@ internal static class SnippetTyper
             if (!focus.Ok) return focus;
         }
 
-        BoxState before = ReadBox(window, profile);
+        // The first look after the app starts may not see the parts of Claude yet, so wait a little for the button
+        // (2026-11-30: the first press after a start did not send; the second one did).
+        BoxState before = ReadBox(window, profile, UiaDriver.WarmUpMs);
         if (!InputSender.WaitForModifiersReleased(1000))
             return ActionOutcome.Failed("Ctrl などのキーが押されたままなので、決まり文句を入れませんでした");
         if (WindowFinder.ForegroundRoot() != window)
@@ -48,28 +52,46 @@ internal static class SnippetTyper
         if (!typed) return ActionOutcome.Failed("Windows が文字の送信を止めました（管理者の権限で動くアプリには送れません）");
 
         string name = $"「{snippet.Name}」";
-        if (!snippet.Enter) return ActionOutcome.Done($"{name}を入れました");
+        if (!snippet.Enter) return ActionOutcome.Done($"{name}を入れました", "typed");
         if (before != BoxState.Empty)
         {
-            return ActionOutcome.Done(before == BoxState.HasText
-                ? $"{name}を入れました。書きかけの文があったので、送信はしませんでした"
-                : $"{name}を入れました。入力欄が空だったかわからないので、送信はしませんでした");
+            return before == BoxState.HasText
+                ? ActionOutcome.Done($"{name}を入れました。書きかけの文があったので、送信はしませんでした", "draft")
+                : ActionOutcome.Failed($"{name}を入れました。送信ボタンが見つからず、入力欄が空だったかわからないので、送信はしませんでした", "box-unknown");
         }
         if (!WaitForText(window, profile!))
-            return ActionOutcome.Done($"{name}を入れましたが、入力欄に入ったことを確かめられないので、送信はしませんでした");
+            return ActionOutcome.Failed($"{name}を入れましたが、入力欄に入ったことを確かめられないので、送信はしませんでした", "not-arrived");
+        // Let the editor finish with the typed text before Enter (2026-11-30: the text went in, but Enter did not send it).
+        Thread.Sleep(SettleMs);
         if (WindowFinder.ForegroundRoot() != window)
-            return ActionOutcome.Done($"{name}を入れましたが、前面のアプリが変わったので、送信はしませんでした");
+            return ActionOutcome.Done($"{name}を入れましたが、前面のアプリが変わったので、送信はしませんでした", "front-changed");
         InputSender.Enter();
-        return ActionOutcome.Done($"{name}を入れて、送信しました");
+        // Sent when the box is empty again, or the send button has gone (the stop button takes its place).
+        // Enter is never pressed twice: after a send, the focus can move to the stop button, and Enter would stop the answer.
+        if (!WaitForSent(window, profile!))
+            return ActionOutcome.Failed($"{name}を入れて Enter を押しましたが、送られませんでした。Enter を押してください", "send-unconfirmed");
+        return ActionOutcome.Done($"{name}を入れて、送信しました", "sent");
+    }
+
+    /// <summary>Wait until the box no longer has text after Enter. False when the text is still there.</summary>
+    static bool WaitForSent(IntPtr window, Profile profile)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < SentWaitMs)
+        {
+            if (ReadBox(window, profile) != BoxState.HasText) return true;
+            Thread.Sleep(50);
+        }
+        return false;
     }
 
     /// <summary>The send button can be pressed only when the input box has text (D-021).</summary>
-    internal static BoxState ReadBox(IntPtr window, Profile? profile)
+    internal static BoxState ReadBox(IntPtr window, Profile? profile, int waitMs = 0)
     {
         if (profile?.SendButton is not { } query) return BoxState.Unknown;
         try
         {
-            AutomationElement? button = UiaDriver.Pick(UiaDriver.FindAll(window, query));
+            AutomationElement? button = UiaDriver.Pick(waitMs > 0 ? UiaDriver.FindAllWaiting(window, query, waitMs) : UiaDriver.FindAll(window, query));
             if (button is null) return BoxState.Unknown;
             return button.Current.IsEnabled ? BoxState.HasText : BoxState.Empty;
         }

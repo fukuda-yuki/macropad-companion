@@ -361,7 +361,7 @@ internal sealed class AppController : IDisposable
             () => SnippetTyper.Type(window, profile, snippet),
             (outcome, ms) =>
             {
-                record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                record(outcome.Message, outcome.Code ?? (outcome.Ok ? "ok" : "failed"), ms);
                 if (outcome.Ok) overlay.ShowText(outcome.Message, window, 1500);
                 else Notice?.Invoke(outcome.Message, true);
             });
@@ -392,7 +392,7 @@ internal sealed class AppController : IDisposable
                 () => SnippetTyper.Type(target.Window, target.Profile, chosen),
                 (outcome, ms) =>
                 {
-                    record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                    record(outcome.Message, outcome.Code ?? (outcome.Ok ? "ok" : "failed"), ms);
                     if (outcome.Ok) overlay.ShowText(outcome.Message, target.Window, 1500);
                     else Notice?.Invoke(outcome.Message, true);
                 });

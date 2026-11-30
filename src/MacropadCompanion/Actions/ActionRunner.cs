@@ -29,7 +29,7 @@ internal sealed class ActionRunner : IDisposable
 
     /// <summary>Queue an action. <paramref name="done"/> gets the outcome and the time it took, on the UI thread.</summary>
     public void Enqueue(string name, Func<ActionOutcome> run, Action<ActionOutcome, long> done) =>
-        Enqueue(name, run, ActionOutcome.Failed, done);
+        Enqueue(name, run, text => ActionOutcome.Failed(text), done);
 
     /// <summary>Queue an action with its own result type. <paramref name="fail"/> makes the result for an unexpected error.</summary>
     public void Enqueue<T>(string name, Func<T> run, Func<string, T> fail, Action<T, long> done) where T : class =>
