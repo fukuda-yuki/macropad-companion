@@ -17,7 +17,7 @@
       "front.copilot": "F18",
       "front.browser": "F19",
       "approve": "F20",
-      "deny": "F21",
+      "snippet3": "F21",
       "snippet2": "F22",
       "dictation": "F23",
       "snippet1": "F24"
@@ -30,12 +30,17 @@
       { "input": "front.claude", "action": { "type": "bringToFront", "profile": "claude", "launch": true } },
       { "input": "front.copilot", "action": { "type": "bringToFront", "profile": "copilot", "launch": true } },
       { "input": "front.browser", "action": { "type": "bringToFront", "profile": "browser" } },
-      // 承認は、どのアプリが前にあっても効くように共通に置く
+      // 承認は、どのアプリが前にあっても効くように共通に置く。押すと 1 回だけ許可、長押しで拒否
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
-      { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
+      { "input": "approve", "on": "hold", "action": { "type": "approve", "decision": "deny", "confirm": false } },
       // 1 つのキーで 1 つの決まり文句を入れる。名前は、タスクトレイの「設定（決まり文句）」の名前と同じにする
-      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて" } },
-      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明" } }
+      // 押すと入れて送る。長押しすると入れるだけで送らないので、言葉を足してから送れる
+      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": true } },
+      { "input": "snippet1", "on": "hold", "action": { "type": "snippet", "name": "続けて", "enter": false } },
+      { "input": "snippet3", "action": { "type": "snippet", "name": "ほかの案も出して", "enter": true } },
+      { "input": "snippet3", "on": "hold", "action": { "type": "snippet", "name": "ほかの案も出して", "enter": false } },
+      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明", "enter": true } },
+      { "input": "snippet2", "on": "hold", "action": { "type": "snippet", "name": "日本語で説明", "enter": false } }
     ]
   },
 
@@ -94,7 +99,9 @@
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
-        { "input": "focusKey", "action": { "type": "focusInput" } }
+        { "input": "focusKey", "action": { "type": "focusInput" } },
+        // 長押しで右のサイドバーを開け閉めする（前は VIA の R2C4 だった）
+        { "input": "focusKey", "on": "hold", "action": { "type": "sendKeys", "keys": "Ctrl+Alt+B" } }
       ]
     },
     {

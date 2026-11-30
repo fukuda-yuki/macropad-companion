@@ -30,7 +30,7 @@ public static class ConfigReader
     static readonly string[] EffortActionKeys = ["type", "step", "set"];
     static readonly string[] BringToFrontKeys = ["type", "profile", "launch", "whenFront"];
     static readonly string[] SnippetsActionKeys = ["type", "prev", "next", "choose"];
-    static readonly string[] SnippetActionKeys = ["type", "name"];
+    static readonly string[] SnippetActionKeys = ["type", "name", "enter"];
     static readonly string[] ApproveActionKeys = ["type", "decision", "confirm"];
 
     public static ConfigResult Read(string text)
@@ -506,7 +506,8 @@ public static class ConfigReader
             ctx.Error(a["name"]!.Line, $"「name」は、設定画面の決まり文句の名前（1〜{AppSettings.MaxNameLength} 文字）にしてください。");
             return null;
         }
-        return new SnippetAction(name);
+        bool? enter = ctx.OptionalBool(a, "enter", "「enter」");
+        return new SnippetAction(name, enter);
     }
 
     static BringToFrontAction? ReadBringToFront(Context ctx, JNode a)

@@ -342,14 +342,15 @@ internal sealed class AppController : IDisposable
         record("決まり文句の一覧を出しました", "snippets-open", null);
     }
 
-    /// <summary>A key for one snippet (D-039): put that snippet in at once, found by its name in app-settings.json.</summary>
+    /// <summary>A key for one snippet (D-039, D-040): put that snippet in at once, found by its name in app-settings.json.</summary>
     void OnSnippet(SnippetAction action, Profile? profile, Action<string, string, long?> record)
     {
         IReadOnlyList<ConfigMessage> problems = Snippets.Load();
         if (problems.Count > 0)
             Notice?.Invoke("決まり文句のファイルに誤りがあります。前の決まり文句を使います。" + Environment.NewLine + string.Join(Environment.NewLine, problems.Take(2)), true);
         IntPtr window = WindowFinder.ForegroundRoot();
-        Snippet? snippet = Snippets.Current.Snippets.FirstOrDefault(s => s.Name == action.Name);
+        // A press sends and a hold only puts the text in, as the key says (D-040).
+        Snippet? snippet = Snippets.Current.Resolve(action);
         if (snippet is null)
         {
             string text = $"決まり文句「{action.Name}」がありません。タスクトレイのメニューの「設定（決まり文句）」で、同じ名前の決まり文句を作ってください";

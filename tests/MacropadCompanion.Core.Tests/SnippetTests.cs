@@ -1,4 +1,5 @@
 using MacropadCompanion.Core.Config;
+using MacropadCompanion.Core.Input;
 using MacropadCompanion.Core.Snippets;
 
 namespace MacropadCompanion.Core.Tests;
@@ -59,19 +60,35 @@ public sealed class SnippetTests
     [TestMethod]
     public void TheDefaultConfigHasOneKeyPerSnippetAndSendButtons()
     {
-        // R3C2 (F24) puts in 続けて and R3C4 (F22) puts in 日本語で説明, one press each (D-039).
+        // The command row R3 (D-039, D-040): R3C2 (F24) 続けて, R3C3 (F21) ほかの案も出して, R3C4 (F22) 日本語で説明.
+        // A press puts the text in and sends it; a hold only puts it in.
         ConfigResult r = ConfigReader.Read(DefaultConfig.Text);
         Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
-        Assert.AreEqual(new SnippetAction("続けて"), r.Config!.Global.Single(x => x.Input == "snippet1").Action!.Details);
-        Assert.AreEqual(new SnippetAction("日本語で説明"), r.Config.Global.Single(x => x.Input == "snippet2").Action!.Details);
-        Assert.AreEqual("F24", r.Config.Pad.Inputs["snippet1"].Text);
-        Assert.AreEqual("F22", r.Config.Pad.Inputs["snippet2"].Text);
+        (string Input, string Key, string Name)[] row = [("snippet1", "F24", "続けて"), ("snippet3", "F21", "ほかの案も出して"), ("snippet2", "F22", "日本語で説明")];
+        foreach ((string input, string key, string name) in row)
+        {
+            Assert.AreEqual(key, r.Config!.Pad.Inputs[input].Text);
+            Assert.AreEqual(new SnippetAction(name, Enter: true), r.Config.Global.Single(x => x.Input == input && x.On == PressKind.Press).Action!.Details);
+            Assert.AreEqual(new SnippetAction(name, Enter: false), r.Config.Global.Single(x => x.Input == input && x.On == PressKind.Hold).Action!.Details);
+        }
         // The names are those of the first snippets, so the keys work on the first start.
-        foreach (Binding b in r.Config.Global.Where(x => x.Action?.Details is SnippetAction))
+        foreach (Binding b in r.Config!.Global.Where(x => x.Action?.Details is SnippetAction))
             Assert.IsTrue(AppSettings.Sample.Snippets.Any(s => s.Name == ((SnippetAction)b.Action!.Details!).Name), b.Input);
         Assert.IsFalse(r.Config.Global.Any(x => x.Action?.Details is SnippetsAction));
         Assert.IsNotNull(r.Config.Profiles.Single(p => p.Id == "claude").SendButton);
         Assert.IsNotNull(r.Config.Profiles.Single(p => p.Id == "copilot").SendButton);
+    }
+
+    [TestMethod]
+    public void AKeyFindsItsSnippetAndItsEnterWins()
+    {
+        var mine = new AppSettings([new("続けて", "どうぞ続けて", Enter: false)]);
+        // The owner's own text is used; the key's "enter" wins over the snippet's.
+        Assert.AreEqual(new Snippet("続けて", "どうぞ続けて", true), mine.Resolve(new SnippetAction("続けて", Enter: true)));
+        Assert.AreEqual(new Snippet("続けて", "どうぞ続けて", false), mine.Resolve(new SnippetAction("続けて")));
+        // A name the owner's file does not have yet comes from the first snippets (a key added in a newer version).
+        Assert.AreEqual(new Snippet("ほかの案も出して", "ほかの案も出して", false), mine.Resolve(new SnippetAction("ほかの案も出して", Enter: false)));
+        Assert.IsNull(mine.Resolve(new SnippetAction("ない名前")));
     }
 
     [TestMethod]
@@ -89,8 +106,12 @@ public sealed class SnippetTests
         Assert.IsFalse(missing.Ok);
         StringAssert.Contains(missing.Errors[0].Text, "「name」がありません");
 
-        ConfigResult extra = ConfigReader.Read(Config("""{ "type": "snippet", "name": "続けて", "enter": true }"""));
-        Assert.IsTrue(extra.Errors.Concat(extra.Warnings).Any(m => m.Text.Contains("enter")), "an unknown key is reported");
+        ConfigResult extra = ConfigReader.Read(Config("""{ "type": "snippet", "name": "続けて", "send": true }"""));
+        Assert.IsTrue(extra.Errors.Concat(extra.Warnings).Any(m => m.Text.Contains("send")), "an unknown key is reported");
+
+        ConfigResult enter = ConfigReader.Read(Config("""{ "type": "snippet", "name": "続けて", "enter": false }"""));
+        Assert.IsTrue(enter.Ok, string.Join("\n", enter.Errors));
+        Assert.AreEqual(new SnippetAction("続けて", Enter: false), enter.Config!.Global.Single().Action!.Details);
     }
 
     [TestMethod]
@@ -108,7 +129,7 @@ public sealed class SnippetTests
     {
         (AppSettings? read, IReadOnlyList<ConfigMessage> errors) = AppSettings.Read(AppSettings.Sample.ToJson());
         Assert.IsEmpty(errors);
-        Assert.HasCount(2, read!.Snippets);
+        Assert.HasCount(AppSettings.Sample.Snippets.Count, read!.Snippets);
     }
 
     [TestMethod]
