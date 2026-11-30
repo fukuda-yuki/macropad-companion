@@ -84,3 +84,9 @@ public sealed record AppSettings(IReadOnlyList<Snippet> Snippets)
 
 /// <summary>The snippets action: which inputs move the choice and choose while the list is open.</summary>
 public sealed record SnippetsAction(string Prev, string Next, string Choose);
+
+/// <summary>
+/// The snippet action: one key puts one snippet in, named as in app-settings.json (D-039).
+/// The text stays editable in the settings window; the key finds it by its name.
+/// </summary>
+public sealed record SnippetAction(string Name);

@@ -30,6 +30,7 @@ public static class ConfigReader
     static readonly string[] EffortActionKeys = ["type", "step", "set"];
     static readonly string[] BringToFrontKeys = ["type", "profile", "launch", "whenFront"];
     static readonly string[] SnippetsActionKeys = ["type", "prev", "next", "choose"];
+    static readonly string[] SnippetActionKeys = ["type", "name"];
     static readonly string[] ApproveActionKeys = ["type", "decision", "confirm"];
 
     public static ConfigResult Read(string text)
@@ -427,6 +428,7 @@ public static class ConfigReader
             "bringToFront" => ReadBringToFront(ctx, a) is { } b ? new ActionSpec(type, a) { Details = b } : null,
             "effort" => ReadEffortAction(ctx, a) is { } e ? new ActionSpec(type, a) { Details = e } : null,
             "snippets" => ReadSnippetsAction(ctx, a) is { } sn ? new ActionSpec(type, a) { Details = sn } : null,
+            "snippet" => ReadSnippetAction(ctx, a) is { } one ? new ActionSpec(type, a) { Details = one } : null,
             "approve" => ReadApproveAction(ctx, a) is { } ap ? new ActionSpec(type, a) { Details = ap } : null,
             _ => new ActionSpec(type, a),
         };
@@ -491,6 +493,20 @@ public static class ConfigReader
         string? choose = Input("choose", "選ぶ");
         if (prev is null || next is null || choose is null) return null;
         return new SnippetsAction(prev, next, choose);
+    }
+
+    /// <summary>One key, one snippet: the name of a snippet in app-settings.json (D-039). The name is checked when the key is pressed.</summary>
+    static SnippetAction? ReadSnippetAction(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, SnippetActionKeys, "「snippet」のアクション");
+        string? name = ctx.RequiredString(a, "name", "「snippet」のアクション");
+        if (name is null) return null;
+        if (string.IsNullOrWhiteSpace(name) || name.Length > AppSettings.MaxNameLength)
+        {
+            ctx.Error(a["name"]!.Line, $"「name」は、設定画面の決まり文句の名前（1〜{AppSettings.MaxNameLength} 文字）にしてください。");
+            return null;
+        }
+        return new SnippetAction(name);
     }
 
     static BringToFrontAction? ReadBringToFront(Context ctx, JNode a)
