@@ -23,9 +23,16 @@ internal static class SnippetTyper
     const int ArriveWaitMs = 800;
     const int SettleMs = 120;
     const int SentWaitMs = 1500;
+    // A short wait for the send button before typing: in some views it is missing on purpose while the box is empty.
+    const int FirstLookMs = 300;
 
     /// <summary>Whether the input box was empty, as the send button shows it.</summary>
-    internal enum BoxState { Empty, HasText, Unknown }
+    /// <remarks>
+    /// <see cref="NoButton"/>: the profile names a send button, but none is on the screen. Some views of Claude Desktop
+    /// show the send button only once the box has text (seen on the owner's PC, 2026-11-30), so this counts as "empty"
+    /// when an enabled send button appears after the text goes in. A box with a draft always showed its send button.
+    /// </remarks>
+    internal enum BoxState { Empty, HasText, NoButton, Unknown }
 
     public static ActionOutcome Type(IntPtr window, Profile? profile, Snippet snippet)
     {
@@ -38,9 +45,9 @@ internal static class SnippetTyper
             if (!focus.Ok) return focus;
         }
 
-        // The first look after the app starts may not see the parts of Claude yet, so wait a little for the button
-        // (2026-11-30: the first press after a start did not send; the second one did).
-        BoxState before = ReadBox(window, profile, UiaDriver.WarmUpMs);
+        // Look for the send button, waiting a little in case the parts are still coming. Not long: in some views
+        // of Claude it is missing on purpose while the box is empty (2026-11-30; a 1.5 s wait only made typing late).
+        BoxState before = ReadBox(window, profile, FirstLookMs);
         if (!InputSender.WaitForModifiersReleased(1000))
             return ActionOutcome.Failed("Ctrl などのキーが押されたままなので、決まり文句を入れませんでした");
         if (WindowFinder.ForegroundRoot() != window)
@@ -53,14 +60,18 @@ internal static class SnippetTyper
 
         string name = $"「{snippet.Name}」";
         if (!snippet.Enter) return ActionOutcome.Done($"{name}を入れました", "typed");
-        if (before != BoxState.Empty)
+        if (before is not (BoxState.Empty or BoxState.NoButton))
         {
             return before == BoxState.HasText
                 ? ActionOutcome.Done($"{name}を入れました。書きかけの文があったので、送信はしませんでした", "draft")
                 : ActionOutcome.Failed($"{name}を入れました。送信ボタンが見つからず、入力欄が空だったかわからないので、送信はしませんでした", "box-unknown");
         }
         if (!WaitForText(window, profile!))
-            return ActionOutcome.Failed($"{name}を入れましたが、入力欄に入ったことを確かめられないので、送信はしませんでした", "not-arrived");
+        {
+            return before == BoxState.NoButton
+                ? ActionOutcome.Failed($"{name}を入れましたが、送信ボタンが見つからないので、送信はしませんでした", "box-unknown")
+                : ActionOutcome.Failed($"{name}を入れましたが、入力欄に入ったことを確かめられないので、送信はしませんでした", "not-arrived");
+        }
         // Let the editor finish with the typed text before Enter (2026-11-30: the text went in, but Enter did not send it).
         Thread.Sleep(SettleMs);
         if (WindowFinder.ForegroundRoot() != window)
@@ -92,7 +103,7 @@ internal static class SnippetTyper
         try
         {
             AutomationElement? button = UiaDriver.Pick(waitMs > 0 ? UiaDriver.FindAllWaiting(window, query, waitMs) : UiaDriver.FindAll(window, query));
-            if (button is null) return BoxState.Unknown;
+            if (button is null) return BoxState.NoButton;
             return button.Current.IsEnabled ? BoxState.HasText : BoxState.Empty;
         }
         catch (ElementNotAvailableException)
