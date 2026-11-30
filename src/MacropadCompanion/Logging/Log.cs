@@ -17,6 +17,11 @@ internal static class Log
     /// <summary>For tests: write to another folder.</summary>
     internal static void UseFolder(string path) { lock (Gate) folder = path; }
 
+    static bool stopped;
+
+    /// <summary>Write nothing more, so the log folder can be deleted ("アンインストールの準備").</summary>
+    public static void Stop() { lock (Gate) stopped = true; }
+
     public static void Write(string kind, params (string Name, object? Value)[] fields)
     {
         var line = new StringBuilder();
@@ -29,6 +34,7 @@ internal static class Log
         line.Append(Environment.NewLine);
         lock (Gate)
         {
+            if (stopped) return;
             try
             {
                 Directory.CreateDirectory(folder);

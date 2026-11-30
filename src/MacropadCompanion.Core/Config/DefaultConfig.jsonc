@@ -56,23 +56,30 @@
       "launch": { "appId": "Claude_pzs8sxrjxfjjc!Claude" },
       // 入力欄は、種類が Edit で、クラスに ProseMirror の語を含む部品
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
+      // ボタンの名前は、Claude Desktop の表示が日本語のときと英語のときの両方を書く（#88）。ほかの言語は、ここに足す
       // 送信ボタンは、入力欄が空のときは押せない。決まり文句のあとに Enter を押すかを、これで決める
-      "sendButton": { "uia": { "controlType": "Button", "name": "送信" } },
+      "sendButton": { "uia": { "controlType": "Button", "name": ["送信", "Send"] } },
       // 音声入力は「長押しして録音」のボタンを押す。録音中は名前が「音声入力を停止」に変わる
-      "dictation": { "uia": { "controlType": "Button", "name": ["長押しして録音", "音声入力を停止"] } },
+      "dictation": { "uia": { "controlType": "Button", "name": ["長押しして録音", "音声入力を停止", "Press and hold to record", "Stop dictation"] } },
       // 推論の強さは、モデルのボタンのメニューを開き、「エフォート」の欄で選ぶ
       "effort": {
         "levels": ["low", "medium", "high", "xhigh", "max"],
-        // 画面に出る段の名前
-        "names": { "low": "低", "medium": "中", "high": "高", "xhigh": "超高", "max": "最大" },
+        // 画面に出る段の名前（日本語、英語）
+        "names": {
+          "low": ["低", "Low"],
+          "medium": ["中", "Medium"],
+          "high": ["高", "High"],
+          "xhigh": ["超高", "Extra high"],
+          "max": ["最大", "Max"]
+        },
         "apply": {
           "type": "menu",
-          "open": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } },
-          "submenu": { "uia": { "controlType": "MenuItem", "namePrefix": "エフォート" } },
+          "open": { "uia": { "controlType": "Button", "namePrefix": ["モデル：", "Model: "] } },
+          "submenu": { "uia": { "controlType": "MenuItem", "namePrefix": ["エフォート", "Effort"] } },
           "items": { "controlType": "RadioButton" }
         },
         // 今の段は、モデルのボタンの名前「モデル：<モデル> <段>」の最後の語で読む
-        "read": { "uia": { "controlType": "Button", "namePrefix": "モデル：" } }
+        "read": { "uia": { "controlType": "Button", "namePrefix": ["モデル：", "Model: "] } }
       },
       "bindings": [
         { "input": "knobC.left", "action": { "type": "effort", "step": -1 } },
@@ -81,7 +88,7 @@
         // 短く押すと録音の開始と停止。押し続けると、押している間だけ録音する
         { "input": "dictation", "action": { "type": "dictation" } },
         // 右の欄を開け閉めする。右の欄のボタンは、プロジェクトの画面とセッションの画面で別なので、今の画面にあるほうを押す
-        { "input": "panel", "action": { "type": "pressButton", "uia": { "controlType": "Button", "name": ["セッションレール", "サイドパネルの表示を切り替え"] } } }
+        { "input": "panel", "action": { "type": "pressButton", "uia": { "controlType": "Button", "name": ["セッションレール", "サイドパネルの表示を切り替え", "Session rail", "Toggle side panel"] } } }
       ]
     },
     {
