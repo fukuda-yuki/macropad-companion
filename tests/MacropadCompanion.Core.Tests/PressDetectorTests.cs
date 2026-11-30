@@ -147,4 +147,136 @@ public sealed class PressDetectorTests
     [DataRow(3, 0, 1000, 400)]
     public void ReadsTheWindowsRepeatSettings(int delay, int speed, int delayMs, int intervalMs) =>
         Assert.AreEqual(new KeyRepeat(delayMs, intervalMs), KeyRepeat.FromWindows(delay, speed));
+
+    // ---- with the release of the key (D-043)
+
+    static PressDetector Seen(string[] wantsRelease, params (string Input, PressKind On)[] bindings) =>
+        new((input, on) => on == PressKind.Press || bindings.Contains((input, on)), Options, Repeat,
+            seesRelease: true, wantsRelease: wantsRelease.Contains);
+
+    static PressDetector Seen(params (string Input, PressKind On)[] bindings) => Seen([], bindings);
+
+    /// <summary>Feed "down" and "up" at the given times, call OnTick at every deadline, and return what was decided.</summary>
+    static List<PressEvent> Play(PressDetector d, string input, params (long At, string What)[] steps)
+    {
+        var events = new List<PressEvent>();
+        foreach ((long at, string what) in steps)
+        {
+            Drain(d, events, at - 1);
+            events.AddRange(what == "up" ? d.OnRelease(input, at) : d.OnKey(input, at));
+        }
+        Drain(d, events, long.MaxValue);
+        return events;
+    }
+
+    /// <summary>A key held from start for the given time: the first event, the Windows repeats, and the release.</summary>
+    static (long, string)[] HeldThenUp(long start, long ms) =>
+        [.. Held(start, ms - 1).Select(t => (t, "down")), (start + ms, "up")];
+
+    static string Timed(List<PressEvent> events) => string.Join(",", events.Select(e => $"{e.Kind.ToConfig()}@{e.AtMs}"));
+
+    [TestMethod]
+    public void WithReleaseAShortPressOfAHoldKeyIsDecidedWhenTheKeyGoesUp() =>
+        Assert.AreEqual("press@80", Timed(Play(Seen(("stop", PressKind.Hold)), "stop", (0, "down"), (80, "up"))));
+
+    [TestMethod]
+    public void WithReleaseAHoldIsDecidedAtHoldMsWhileTheKeyIsDown()
+    {
+        PressDetector d = Seen(("stop", PressKind.Hold));
+        Assert.AreEqual("hold@600", Timed(Play(d, "stop", HeldThenUp(0, 1500))));
+        Assert.IsNull(d.NextDeadlineMs);
+        Assert.IsEmpty(d.DownInputs);
+    }
+
+    [TestMethod]
+    public void WithReleaseAHoldDoesNotNeedTheRepeatsOfWindows() =>
+        Assert.AreEqual("hold@600", Timed(Play(Seen(("stop", PressKind.Hold)), "stop", (0, "down"), (1500, "up"))));
+
+    [TestMethod]
+    public void WithReleaseAKeyLetGoJustBeforeHoldMsIsAPress() =>
+        Assert.AreEqual("press@590", Timed(Play(Seen(("stop", PressKind.Hold)), "stop", HeldThenUp(0, 590))));
+
+    [TestMethod]
+    public void WithReleaseHoldThenPressAgain() =>
+        Assert.AreEqual("hold@600,press@2050", Timed(Play(Seen(("stop", PressKind.Hold)), "stop",
+            [.. HeldThenUp(0, 1000), (2000, "down"), (2050, "up")])));
+
+    [TestMethod]
+    public void WithReleaseADoubleBindingStillWaitsForTheSecondPress()
+    {
+        var d = ("approve", PressKind.Double);
+        Assert.AreEqual("press@350", Timed(Play(Seen(d), "approve", (0, "down"), (50, "up"))));
+        Assert.AreEqual("double@200", Timed(Play(Seen(d), "approve", (0, "down"), (50, "up"), (200, "down"), (250, "up"))));
+        Assert.AreEqual("press@350,press@1850", Timed(Play(Seen(d), "approve", (0, "down"), (50, "up"), (1500, "down"), (1550, "up"))));
+        // Held without a hold binding: one press when the double-press window ends, and nothing at the release.
+        Assert.AreEqual("press@350", Timed(Play(Seen(d), "approve", HeldThenUp(0, 3000))));
+    }
+
+    [TestMethod]
+    public void WithReleaseDoubleAndHoldOnTheSameKey()
+    {
+        var both = new[] { ("k", PressKind.Double), ("k", PressKind.Hold) };
+        Assert.AreEqual("double@200", Timed(Play(Seen(both), "k", (0, "down"), (50, "up"), (200, "down"), (250, "up"))));
+        Assert.AreEqual("hold@600", Timed(Play(Seen(both), "k", HeldThenUp(0, 1000))));
+        Assert.AreEqual("press@350", Timed(Play(Seen(both), "k", (0, "down"), (50, "up"))));
+        // Released after the double-press window, before holdMs: decided at the release.
+        Assert.AreEqual("press@450", Timed(Play(Seen(both), "k", (0, "down"), (450, "up"))));
+    }
+
+    [TestMethod]
+    public void WithReleaseAKnobKeyIsStillAPressOnEveryEvent()
+    {
+        PressDetector d = Seen();
+        Assert.AreEqual("press@0,press@30,press@60", Timed(Play(d, "knobC.right", (0, "down"), (30, "down"), (60, "down"))));
+        Assert.IsEmpty(d.DownInputs);
+        Assert.IsEmpty(d.OnRelease("knobC.right", 70));
+    }
+
+    [TestMethod]
+    public void AnInputThatWantsItsReleaseGetsThePressAtOnceAndTheReleaseWithTheTimeHeld()
+    {
+        PressDetector d = Seen(["dictation"]);
+        Assert.AreEqual("press@0", Timed([.. d.OnKey("dictation", 0)]));
+        CollectionAssert.AreEqual(new[] { "dictation" }, d.DownInputs.ToArray());
+        // The repeats of Windows while the key is down are not new presses.
+        Assert.IsEmpty(d.OnKey("dictation", 500));
+        Assert.IsEmpty(d.OnKey("dictation", 533));
+        IReadOnlyList<PressEvent> up = d.OnRelease("dictation", 900);
+        Assert.AreEqual("release@900", Timed([.. up]));
+        Assert.AreEqual(900, up[0].HeldMs);
+        Assert.IsEmpty(d.DownInputs);
+        // A short tap: press, then release.
+        List<PressEvent> tap = Play(d, "dictation", (2000, "down"), (2060, "up"));
+        Assert.AreEqual("press@2000,release@2060", Timed(tap));
+        Assert.AreEqual(60, tap[1].HeldMs);
+    }
+
+    [TestMethod]
+    public void AMissedReleaseDoesNotLeaveTheKeyStuck()
+    {
+        // The release at about 50 was never reported, so the key looks held: a hold at holdMs. The next key event
+        // comes too late to be a repeat: the old press is closed, and the new one is decided as usual.
+        PressDetector d = Seen(("stop", PressKind.Hold));
+        Assert.AreEqual("hold@600,press@2050", Timed(Play(d, "stop", (0, "down"), (2000, "down"), (2050, "up"))));
+        Assert.IsEmpty(d.DownInputs);
+    }
+
+    [TestMethod]
+    public void WithoutSeesReleaseAReleaseIsIgnored()
+    {
+        PressDetector d = Detector(("focusKey", PressKind.Hold));
+        Assert.IsEmpty(d.OnKey("focusKey", 0));
+        Assert.IsEmpty(d.OnRelease("focusKey", 50));
+        Assert.IsEmpty(d.DownInputs);
+    }
+
+    [TestMethod]
+    public void OnlyInputsWithADoubleOrHoldBindingOrAWantedReleaseAreTracked()
+    {
+        var d = new PressDetector((input, kind) => input == "approve" && kind == PressKind.Hold, ConfigOptions.Default, KeyRepeat.Default,
+            seesRelease: true, wantsRelease: input => input == "dictation");
+        Assert.IsTrue(d.Tracks("approve"));
+        Assert.IsTrue(d.Tracks("dictation"));
+        Assert.IsFalse(d.Tracks("knob.left")); // a knob key is a press at once, however fast it comes
+    }
 }

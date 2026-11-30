@@ -18,8 +18,9 @@ namespace MacropadCompanion;
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
 /// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), snippet (D-039), dictation (#55),
-/// the status from the hooks and goToWaiting (#53),
-/// approve (#54). The other action types come in later issues.
+/// the status from the hooks and goToWaiting (#53), approve (#54), sendKeys (#82), clearInput and stop (D-044).
+/// The other action types come in later issues.
+/// The app shows a notice only for an error (D-045): a success is seen in the other app itself.
 /// </summary>
 internal sealed class AppController : IDisposable
 {
@@ -31,6 +32,14 @@ internal sealed class AppController : IDisposable
     IReadOnlySet<string> knobInputs = new HashSet<string>();
     PressDetector? detector;
     AppConfig? config;
+
+    // Seeing the moment a pad key goes up (D-043): while a key the detector waits for is down, look at it every 15 ms.
+    readonly System.Windows.Forms.Timer releaseTimer = new() { Interval = 15 };
+    readonly Dictionary<string, (long AtMs, int Run)> repeatsWhileUp = [];
+    bool releaseBlind;
+    bool blindNoticed;
+    /// <summary>The dictation keys that are down: where their press started recording, to stop it when a held key goes up.</summary>
+    readonly Dictionary<string, (IntPtr Window, Profile Profile)> dictationHeld = [];
 
     readonly ActionRunner runner;
     readonly Action<Action> post;
@@ -68,6 +77,7 @@ internal sealed class AppController : IDisposable
         runner = new ActionRunner(post);
         hotkeys.KeyDown += OnKeyDown;
         pressTimer.Tick += (_, _) => OnPressTimer();
+        releaseTimer.Tick += (_, _) => OnReleaseTimer();
         Config.Loaded += OnConfigLoaded;
     }
 
@@ -87,7 +97,7 @@ internal sealed class AppController : IDisposable
     /// <summary>Hotkey failures changed.</summary>
     public event Action? HotkeysChanged;
 
-    /// <summary>Something the owner should see now (a balloon): the text, and true when it is a failure.</summary>
+    /// <summary>Something went wrong and the owner should see it now (a balloon): the text, and true when it is a failure.</summary>
     public event Action<string, bool>? Notice;
 
     /// <summary>The state of each Claude session, from the hooks (requirement 05).</summary>
@@ -106,8 +116,10 @@ internal sealed class AppController : IDisposable
     {
         if (!changed || result.Config is null) return;
         config = result.Config;
-        detector = new PressDetector(config, repeat);
+        detector = new PressDetector(config, repeat, seesRelease: !releaseBlind);
         pressTimer.Stop();
+        releaseTimer.Stop();
+        dictationHeld.Clear();
         knobFilter = new KnobPulseFilter(config.Options.KnobPulsesPerClick);
         knobInputs = config.KnobInputs();
 
@@ -134,7 +146,65 @@ internal sealed class AppController : IDisposable
             Log.Write("input", ("input", input), ("result", "knob-extra-pulse"));
             return;
         }
+        if (detector.Tracks(input) && !CanSeeRelease(input, key, nowMs)) return;
         Handle(detector.OnKey(input, nowMs));
+        ScheduleTimer();
+        if (detector.DownInputs.Count > 0) releaseTimer.Start();
+    }
+
+    /// <summary>
+    /// A guard for D-043. Windows repeats a key only while it is down. So a run of repeats for a key that reads as
+    /// "up" means that Windows does not show the app the state of that key now (for example while an app that runs
+    /// as administrator is in front). Such a repeat is dropped, because it would count as a new press: this returns
+    /// false. After three in a row the app goes back to telling a hold from the repeats, until a key reads "down" again.
+    /// </summary>
+    bool CanSeeRelease(string input, KeyChord key, long nowMs)
+    {
+        if (InputSender.IsKeyDown(key.VirtualKey))
+        {
+            repeatsWhileUp.Remove(input);
+            // The state can be read again, and no press is half decided: tell a hold by the release again.
+            if (releaseBlind && detector!.NextDeadlineMs is null)
+            {
+                releaseBlind = false;
+                detector = new PressDetector(config!, repeat, seesRelease: true);
+                Log.Write("release", ("result", "seen-again"));
+            }
+            return true;
+        }
+        if (releaseBlind) return true;
+        bool afterAnother = repeatsWhileUp.TryGetValue(input, out var last) && nowMs - last.AtMs <= repeat.IntervalMs + 20;
+        int run = afterAnother ? last.Run + 1 : 0;
+        repeatsWhileUp[input] = (nowMs, run);
+        if (run < 3) return run == 0;
+
+        releaseBlind = true;
+        repeatsWhileUp.Clear();
+        releaseTimer.Stop();
+        dictationHeld.Clear();
+        detector = new PressDetector(config!, repeat);
+        Log.Write("release", ("result", "blind"));
+        if (!blindNoticed)
+            Notice?.Invoke("キーを離した瞬間が、今は Windows からわかりません。長押しの見分けを、前のやり方（押してから少し待つ）に戻しました。「話す」を押している間だけ録音する動きは、その間は使えません。", true);
+        blindNoticed = true;
+        return false;
+    }
+
+    /// <summary>Look at the keys that are down. A key that went up is told to the detector, which decides the press.</summary>
+    void OnReleaseTimer()
+    {
+        if (detector is null)
+        {
+            releaseTimer.Stop();
+            return;
+        }
+        long now = Environment.TickCount64;
+        foreach (string input in detector.DownInputs)
+        {
+            if (keysOfInputs.TryGetValue(input, out KeyChord? key) && InputSender.IsKeyDown(key.VirtualKey)) continue;
+            Handle(detector.OnRelease(input, now));
+        }
+        if (detector.DownInputs.Count == 0) releaseTimer.Stop();
         ScheduleTimer();
     }
 
@@ -159,6 +229,11 @@ internal sealed class AppController : IDisposable
         if (config is null) return;
         foreach (PressEvent e in events)
         {
+            if (e.Kind == PressKind.Release)
+            {
+                OnReleased(e);
+                continue;
+            }
             string? process = Foreground.ProcessName();
             Resolution r = BindingResolver.Resolve(config, e.Input, e.Kind, process);
             string key = keysOfInputs.TryGetValue(e.Input, out KeyChord? k) ? k.Text : "?";
@@ -185,10 +260,35 @@ internal sealed class AppController : IDisposable
                 case BringToFrontAction b:
                     Profile target = used.Profiles.First(p => p.Id == b.ProfileId);
                     runner.Enqueue(r.Action.Type,
-                        () => WindowActivator.BringToFront(target, b, text => Notify(text, false)),
+                        () => WindowActivator.BringToFront(target, b, _ => { }),
                         (outcome, ms) =>
                         {
                             Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                            if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
+                        });
+                    break;
+                case SendKeysAction sk:
+                    IntPtr keysWindow = WindowFinder.ForegroundRoot();
+                    runner.Enqueue(r.Action.Type,
+                        () => KeySender.Send(keysWindow, sk.Keys),
+                        (outcome, ms) =>
+                        {
+                            Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                            if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
+                        });
+                    break;
+                case StopAction stop:
+                    OnStop(stop, r.Profile, Record);
+                    break;
+                case null when r.Action.Type == "clearInput":
+                    if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、入力欄がわかりません", "no-profile"); break; }
+                    Profile clearing = r.Profile;
+                    IntPtr clearWindow = WindowFinder.ForegroundRoot();
+                    runner.Enqueue(r.Action.Type,
+                        () => InputClearer.Clear(clearWindow, clearing),
+                        (outcome, ms) =>
+                        {
+                            Record(outcome.Message, outcome.Code ?? (outcome.Ok ? "ok" : "failed"), ms);
                             if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
                         });
                     break;
@@ -211,13 +311,14 @@ internal sealed class AppController : IDisposable
                     if (r.Profile is null) { Record("前面のアプリに合うプロファイルがないので、録音のボタンがわかりません", "no-profile"); break; }
                     Profile recorder = r.Profile;
                     IntPtr recordWindow = WindowFinder.ForegroundRoot();
+                    // Remember where the press started recording: when the key is held and then goes up, stop there (D-043).
+                    if (detector?.DownInputs.Contains(e.Input) == true) dictationHeld[e.Input] = (recordWindow, recorder);
                     runner.Enqueue(r.Action.Type,
                         () => DictationDriver.Toggle(recordWindow, recorder),
                         (outcome, ms) =>
                         {
                             Record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
-                            if (outcome.Ok) overlay.ShowText(outcome.Message, recordWindow, 1500);
-                            else Notice?.Invoke(outcome.Message, true);
+                            if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
                         });
                     break;
                 case null when r.Action.Type == "focusInput":
@@ -237,6 +338,68 @@ internal sealed class AppController : IDisposable
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// A dictation key went up. A short press toggles and is done. A key held for holdMs or longer was
+    /// "record while I hold": stop the recording that its press started (D-043).
+    /// </summary>
+    void OnReleased(PressEvent e)
+    {
+        if (!dictationHeld.Remove(e.Input, out var held) || config is null || e.HeldMs < config.Options.HoldMs) return;
+        string key = keysOfInputs.TryGetValue(e.Input, out KeyChord? k) ? k.Text : "?";
+        runner.Enqueue("dictation",
+            () => DictationDriver.StopIfRecording(held.Window, held.Profile),
+            (outcome, ms) =>
+            {
+                Recent.Add(new InputRecord(DateTimeOffset.Now, e.Input, key, PressKind.Release, null, held.Profile.Id, "dictation", outcome.Message));
+                Log.Write("input", ("input", e.Input), ("on", PressKind.Release.ToConfig()), ("profile", held.Profile.Id),
+                    ("action", "dictation"), ("result", outcome.Code ?? (outcome.Ok ? "ok" : "failed")), ("ms", ms));
+                if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
+            });
+    }
+
+    /// <summary>
+    /// The stop key held (D-044). A permission of the app in front that waits for the pad is refused.
+    /// When no app with a profile is in front, the oldest waiting permission is refused.
+    /// Otherwise the stop key of the settings (Esc) goes to the app in front, which stops its answer.
+    /// </summary>
+    void OnStop(StopAction action, Profile? profile, Action<string, string, long?> record)
+    {
+        long now = Environment.TickCount64;
+        ApproveAnswer? denied = approvals.DenyOldest(profile?.Id) ?? (profile is null ? approvals.DenyOldest(null) : null);
+        if (denied is not null)
+        {
+            Answer(denied, now);
+            overlay.Hide();
+            record(denied.Text, "stop-deny", null);
+            return;
+        }
+        if (profile is null)
+        {
+            record("許可待ちがなく、前面のアプリに合うプロファイルもないので、何もしませんでした", "stop-nothing", null);
+            return;
+        }
+        IntPtr window = WindowFinder.ForegroundRoot();
+        runner.Enqueue("stop",
+            () => KeySender.Send(window, [action.Keys]),
+            (outcome, ms) =>
+            {
+                record(outcome.Message, outcome.Ok ? "stop-keys" : "failed", ms);
+                if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
+            });
+    }
+
+    /// <summary>Send the answer to the hook request that waits, and update the status.</summary>
+    void Answer(ApproveAnswer a, long now)
+    {
+        if (permissionWaits.Remove(a.Permission.Id, out HookServer.PermissionWait? w))
+            w.Answer.TrySetResult(Approvals.ResponseJson(a.Decision, a.Permission.Grant));
+        if (a.Decision != ApproveDecision.Deny) Status.OnAnswered(a.Permission.App, a.Permission.SessionId, now);
+        StatusChanged?.Invoke();
+        // The tool name and the kinds of session rules only, never the command or the rules (D-015).
+        Log.Write("approve", ("decision", a.Decision), ("tool", a.Permission.ToolName),
+            ("rules", a.Decision == ApproveDecision.AllowSession ? a.Permission.Grant?.Types : null));
     }
 
     /// <summary>The knob turned or was pressed (U3; requirement 04). The overlay shows the change; the app changes after the hand stops.</summary>
@@ -363,8 +526,7 @@ internal sealed class AppController : IDisposable
             (outcome, ms) =>
             {
                 record(outcome.Message, outcome.Code ?? (outcome.Ok ? "ok" : "failed"), ms);
-                if (outcome.Ok) overlay.ShowText(outcome.Message, window, 1500);
-                else Notice?.Invoke(outcome.Message, true);
+                if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
             });
     }
 
@@ -394,8 +556,7 @@ internal sealed class AppController : IDisposable
                 (outcome, ms) =>
                 {
                     record(outcome.Message, outcome.Code ?? (outcome.Ok ? "ok" : "failed"), ms);
-                    if (outcome.Ok) overlay.ShowText(outcome.Message, target.Window, 1500);
-                    else Notice?.Invoke(outcome.Message, true);
+                    if (!outcome.Ok) Notice?.Invoke(outcome.Message, true);
                 });
             return true;
         }
@@ -457,7 +618,7 @@ internal sealed class AppController : IDisposable
         (int port, string token) = HookAddress;
         if (ClaudeHooksFile.State(port, token) != HooksFileState.Stale) return;
         if (ClaudeHooksFile.Repair(port, token) is string problem) Notice?.Invoke(problem, true);
-        else Notice?.Invoke("Claude の知らせの設定（settings.json）の合言葉が古かったので、今の合言葉に直しました。", false);
+        else Log.Write("hooks", ("result", "token-repaired")); // no notice for a repair that worked (D-045)
     }
 
     void OnHookRefused(string reason)
@@ -479,7 +640,9 @@ internal sealed class AppController : IDisposable
         Log.Write("status", ("app", e.App), ("event", e.EventName), ("state", after), ("top", Status.Top));
         StatusChanged?.Invoke();
         // No notice while that app is in front: the owner sees it (requirement 05, chapter 3.4).
-        if (notice is not null && AppInFront() != notice.Session.App) StatusNoticed?.Invoke(notice);
+        // Only the states the settings name: without a setting, only an error (D-045).
+        if (notice is not null && (config?.Notify ?? StatusNotify.Default).Wants(notice.Session.State) && AppInFront() != notice.Session.App)
+            StatusNoticed?.Invoke(notice);
     }
 
     /// <summary>
@@ -503,7 +666,10 @@ internal sealed class AppController : IDisposable
         };
     }
 
-    /// <summary>F20 / F21 (U5): the first press shows what would be answered, the second answers once (requirement 05, chapter 4.3).</summary>
+    /// <summary>
+    /// F20 (U5): the first press shows what would be answered, the second answers (requirement 05, chapter 4.3).
+    /// The question is the only thing shown: after the answer it goes away, and Claude itself shows the result (D-045).
+    /// </summary>
     void OnApprove(ApproveAction action, Action<string> record)
     {
         long now = Environment.TickCount64;
@@ -520,13 +686,8 @@ internal sealed class AppController : IDisposable
                 record("確認を出しました");
                 break;
             case ApproveAnswer a:
-                if (permissionWaits.Remove(a.Permission.Id, out HookServer.PermissionWait? w))
-                    w.Answer.TrySetResult(Approvals.ResponseJson(a.Decision));
-                if (a.Decision == ApproveDecision.AllowOnce) Status.OnAnswered(a.Permission.App, a.Permission.SessionId, now);
-                StatusChanged?.Invoke();
-                overlay.ShowText(a.Text, window, 1500);
-                // The tool name only, never the command (D-015).
-                Log.Write("approve", ("decision", a.Decision), ("tool", a.Permission.ToolName));
+                Answer(a, now);
+                overlay.Hide();
                 record(a.Text);
                 break;
             case ApproveOnScreen o:
@@ -535,7 +696,7 @@ internal sealed class AppController : IDisposable
                 record(o.Text);
                 break;
             default:
-                overlay.ShowText(result.Text, window, 1500);
+                // Nothing waits: nothing to show.
                 record(result.Text);
                 break;
         }
@@ -578,7 +739,6 @@ internal sealed class AppController : IDisposable
             .ThenBy(s => s.SinceMs).FirstOrDefault();
         if (waiting is null)
         {
-            overlay.ShowText("待っているセッションはありません", WindowFinder.ForegroundRoot(), 1500);
             record("待っているセッションはありません");
             return;
         }
@@ -600,12 +760,9 @@ internal sealed class AppController : IDisposable
         }
         var action = new BringToFrontAction(profile.Id, false, WhenFront.Nothing);
         runner.Enqueue("goToWaiting",
-            () => WindowActivator.BringToFront(profile, action, text => Notify(text, false)),
+            () => WindowActivator.BringToFront(profile, action, _ => { }),
             (outcome, ms) => { if (!outcome.Ok) Notice?.Invoke(outcome.Message, true); });
     }
-
-    /// <summary>Raise <see cref="Notice"/> from any thread.</summary>
-    void Notify(string text, bool failure) => post(() => Notice?.Invoke(text, failure));
 
     bool disposed;
 
@@ -614,6 +771,7 @@ internal sealed class AppController : IDisposable
         if (disposed) return;
         disposed = true;
         pressTimer.Dispose();
+        releaseTimer.Dispose();
         hotkeys.Dispose();
         runner.Dispose();
         effortTimer.Dispose();

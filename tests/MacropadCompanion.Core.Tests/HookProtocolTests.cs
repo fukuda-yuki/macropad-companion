@@ -71,6 +71,66 @@ public sealed class HookProtocolTests
         Assert.DoesNotContain("transcript", e.ToString());
     }
 
+    static SessionGrant? GrantOf(string suggestions, string path = "/macropad-companion/v1/PermissionRequest")
+    {
+        string json = $$"""{ "session_id": "abc", "tool_name": "Bash", "permission_suggestions": {{suggestions}} }""";
+        return HookProtocol.ReadBody(Head(path), Encoding.UTF8.GetBytes(json)).Event!.Grant;
+    }
+
+    [TestMethod]
+    public void ASuggestedAllowRuleIsKeptForTheSessionOnly()
+    {
+        SessionGrant g = GrantOf("""
+            [ { "type": "addRules", "rules": [ { "toolName": "Bash", "ruleContent": "npm test:*" }, { "toolName": "mcp__x__y" } ],
+                "behavior": "allow", "destination": "localSettings", "extra": "dropped" } ]
+            """)!;
+        Assert.AreEqual(
+            """[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"},{"toolName":"mcp__x__y"}],"behavior":"allow","destination":"session"}]""",
+            g.Json);
+        Assert.AreEqual("Bash(npm test:*)、mcp__x__y", g.Summary);
+        Assert.AreEqual("addRules", g.Types);
+    }
+
+    [TestMethod]
+    public void OnlySafeSuggestionsAreKept()
+    {
+        SessionGrant g = GrantOf("""
+            [ { "type": "setMode", "mode": "bypassPermissions", "destination": "session" },
+              { "type": "setMode", "mode": "acceptEdits", "destination": "userSettings" },
+              { "type": "addRules", "rules": [ { "toolName": "Bash" } ], "behavior": "deny", "destination": "session" },
+              { "type": "replaceRules", "rules": [ { "toolName": "Bash" } ], "behavior": "allow", "destination": "session" },
+              { "type": "removeRules", "rules": [ { "toolName": "Bash" } ], "behavior": "deny", "destination": "session" },
+              { "type": "addDirectories", "directories": [ "C:\\work\\other" ], "destination": "projectSettings" },
+              { "type": "removeDirectories", "directories": [ "C:\\work" ], "destination": "session" },
+              "text", 5 ]
+            """)!;
+        Assert.AreEqual(
+            """[{"type":"setMode","mode":"acceptEdits","destination":"session"},{"type":"addDirectories","directories":["C:\\work\\other"],"destination":"session"}]""",
+            g.Json);
+        Assert.AreEqual("setMode,addDirectories", g.Types);
+        Assert.DoesNotContain("work", g.Summary);
+    }
+
+    [TestMethod]
+    public void WithoutUsableSuggestionsThereIsNoGrant()
+    {
+        Assert.IsNull(GrantOf("[]"));
+        Assert.IsNull(GrantOf("\"addRules\""));
+        Assert.IsNull(GrantOf("""[ { "type": "setMode", "mode": "dontAsk", "destination": "session" } ]"""));
+        Assert.IsNull(GrantOf("""[ { "type": "addRules", "rules": [], "behavior": "allow", "destination": "session" } ]"""));
+        // Only a permission request carries one.
+        Assert.IsNull(GrantOf("""[ { "type": "setMode", "mode": "acceptEdits", "destination": "session" } ]""", "/macropad-companion/v1/PreToolUse"));
+    }
+
+    [TestMethod]
+    public void ALongRuleIsCutInTheOverlayButNotInTheAnswer()
+    {
+        string content = new('x', 100);
+        SessionGrant g = GrantOf($$"""[ { "type": "addRules", "rules": [ { "toolName": "Bash", "ruleContent": "{{content}}" } ], "behavior": "allow", "destination": "session" } ]""")!;
+        Assert.AreEqual(41, g.Summary.Length);
+        StringAssert.Contains(g.Json, content);
+    }
+
     [TestMethod]
     public void APreviewIsShortAndOnlyForPermissions()
     {

@@ -33,6 +33,9 @@ public sealed record HookEvent(
 {
     /// <summary>The start of the command or file of a permission, for the approval overlay only (requirement 05, chapter 1).</summary>
     public string? Preview { get; init; }
+
+    /// <summary>What "do not ask again in this session" would send for a permission, or null (D-044). Never logged.</summary>
+    public SessionGrant? Grant { get; init; }
 }
 
 /// <summary>One session as the tray menu shows it.</summary>

@@ -70,6 +70,25 @@ public sealed class DictationDriverTests
     }
 
     [TestMethod]
+    public void AHeldKeyThatGoesUpStopsTheRecordingItsPressStarted()
+    {
+        using var target = new Target();
+        Assert.IsTrue(DictationDriver.Toggle(target.Handle, Profile(Record)).Ok);
+        Assert.IsTrue(target.Recording);
+
+        ActionOutcome stop = DictationDriver.StopIfRecording(target.Handle, Profile(Record));
+        Assert.IsTrue(stop.Ok, stop.Message);
+        Assert.AreEqual("stopped", stop.Code);
+        Assert.IsFalse(target.Recording);
+
+        // Not recording: the release of a held key must not start a recording.
+        ActionOutcome nothing = DictationDriver.StopIfRecording(target.Handle, Profile(Record));
+        Assert.IsTrue(nothing.Ok, nothing.Message);
+        Assert.AreEqual("off", nothing.Code);
+        Assert.IsFalse(target.Recording);
+    }
+
+    [TestMethod]
     public void SaysWhenTheButtonIsMissing()
     {
         using var target = new Target();

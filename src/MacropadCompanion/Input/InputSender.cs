@@ -7,7 +7,8 @@ namespace MacropadCompanion.Input;
 
 /// <summary>
 /// Sends keys to Windows (design 01, chapter 2.2). The only place that sends input, and the only place
-/// that reads the state of the modifier keys (GetAsyncKeyState; requirement 06).
+/// that reads the state of keys (GetAsyncKeyState; requirement 06): the modifier keys, and the pad keys
+/// that are down, to see the moment they go up (D-043). It never reads any other key.
 /// A key press and its release always go in one SendInput call, so no key is left pressed (D-015).
 /// </summary>
 internal static class InputSender
@@ -16,6 +17,23 @@ internal static class InputSender
 
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int vk);
+
+    /// <summary>
+    /// True while the key is down. Used only for a pad key that Windows just reported with WM_HOTKEY, to see
+    /// when it goes up (D-043). This asks for the state of one key; it does not watch the keyboard.
+    /// </summary>
+    public static bool IsKeyDown(int virtualKey) => (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+
+    /// <summary>Send keys one after another, with a short wait between them. Returns false when Windows blocked one.</summary>
+    public static bool Chords(IReadOnlyList<KeyChord> chords)
+    {
+        for (int i = 0; i < chords.Count; i++)
+        {
+            if (i > 0) Thread.Sleep(30); // let the app take one key before the next
+            if (!Chord(chords[i])) return false;
+        }
+        return true;
+    }
 
     /// <summary>Press and release a key without modifiers. Returns false when Windows blocked it.</summary>
     public static bool Tap(int virtualKey)
