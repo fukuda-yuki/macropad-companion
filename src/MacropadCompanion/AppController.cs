@@ -606,8 +606,12 @@ internal sealed class AppController : IDisposable
     /// <summary>Raise <see cref="Notice"/> from any thread.</summary>
     void Notify(string text, bool failure) => post(() => Notice?.Invoke(text, failure));
 
+    bool disposed;
+
     public void Dispose()
     {
+        if (disposed) return;
+        disposed = true;
         pressTimer.Dispose();
         hotkeys.Dispose();
         runner.Dispose();
