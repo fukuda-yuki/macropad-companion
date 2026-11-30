@@ -8,8 +8,9 @@ Commands:
   plan LAYOUT DUMP -o PLAN   Write a plan for "via-pad.ps1 apply": every key and knob of the layout,
                              as numbers for the pad's VIA protocol (read from DUMP).
 
-Keycode numbers depend on the VIA protocol: protocol 12 and later use the numbers of QMK 0.19 and later
-(TO(n) = 0x5200+n, MACRO(n) = 0x7700+n, mouse keys from 0xCD). Earlier protocols use the old numbers.
+Keycode numbers depend on the VIA protocol: protocol 11 and later use the numbers of QMK 0.19 and later
+(TO(n) = 0x5200+n, MACRO(n) = 0x7700+n, mouse keys from 0xCD; checked on the KB16-01, protocol 11).
+Earlier protocols use the old numbers.
 Macros are not handled: via-pad.ps1 only reads them, as raw bytes.
 """
 from __future__ import annotations
@@ -63,10 +64,14 @@ MODS = {"C": 0x01, "S": 0x02, "A": 0x04, "G": 0x08, "LCTL": 0x01, "LSFT": 0x02, 
 class Table:
     def __init__(self, protocol: int):
         self.protocol = protocol
-        new = protocol >= 12
+        new = protocol >= 11
+        if protocol != 11:
+            print(f"Warning: only VIA protocol 11 was checked on a pad; the numbers for protocol {protocol} are not.",
+                  file=sys.stderr)
         self.mouse_base = 0xCD if new else 0xF0
         self.to_base = 0x5200 if new else 0x5010
-        self.macro_base = 0x7700 if new else 0x5F12
+        # Protocol 11 (KB16-01): VIA's MACRO(n) is 0x7702 + n on the pad, seen on 3 keys (MACRO(11) to MACRO(13)).
+        self.macro_base = 0x7702 if protocol == 11 else 0x7700 if new else 0x5F12
         self.names = dict(BASIC)
         for i, name in enumerate(MOUSE_NAMES_NEW if new else MOUSE_NAMES_OLD):
             self.names[name] = self.mouse_base + i
