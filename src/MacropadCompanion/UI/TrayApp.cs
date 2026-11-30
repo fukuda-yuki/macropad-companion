@@ -55,12 +55,17 @@ internal sealed class TrayApp : ApplicationContext
             ? "Claude の知らせを止める（hooks を外す）"
             : "Claude の知らせを受け取る（hooks を入れる）";
         menu.Items.Add(hooksItem);
+        var startupItem = new ToolStripMenuItem("サインインのときに起動する");
+        startupItem.Click += (_, _) => ToggleStartup();
+        menu.Opening += (_, _) => ShowStartup(startupItem);
+        menu.Items.Add(startupItem);
         menu.Items.Add("直近の入力を見る", null, (_, _) => ShowDiagnostics());
         menu.Items.Add("設定ファイルを開く", null, (_, _) => Open(config.ConfigPath));
         menu.Items.Add("設定を読み直す", null, (_, _) => config.Reload());
         menu.Items.Add("設定ファイルを最初の形に戻す", null, (_, _) => ResetConfig());
         menu.Items.Add("設定のフォルダを開く", null, (_, _) => Open(AppPaths.SettingsFolder));
         menu.Items.Add("ログのフォルダを開く", null, (_, _) => { Directory.CreateDirectory(AppPaths.LogFolder); Open(AppPaths.LogFolder); });
+        menu.Items.Add("アンインストールの準備", null, (_, _) => invoker.BeginInvoke(PrepareUninstall));
         menu.Items.Add(new ToolStripSeparator());
         // Quit after the menu has finished its own click work. Quitting inside the click disposed the menu
         // while it was still closing, and .NET threw ObjectDisposedException (2026-11-30, v0.8.1).
@@ -147,6 +152,93 @@ internal sealed class TrayApp : ApplicationContext
         string? problem = installed ? Hooks.ClaudeHooksFile.Uninstall() : Hooks.ClaudeHooksFile.Install(port, token);
         // Only a failure is shown (D-045). The menu item shows whether the hooks are in.
         if (problem is not null) Balloon("うまくいきませんでした", problem, ToolTipIcon.Warning);
+    }
+
+    static void ShowStartup(ToolStripMenuItem item)
+    {
+        Setup.StartupState state = Setup.StartupEntry.Default.StateFor(Setup.StartupEntry.CurrentExe);
+        item.Checked = state == Setup.StartupState.On;
+        item.Text = state == Setup.StartupState.OtherPlace
+            ? "サインインのときに起動する（前の場所の exe を指しています。選ぶと、この exe に直します）"
+            : "サインインのときに起動する";
+    }
+
+    /// <summary>
+    /// Start the app at sign-in, or stop that (requirement 07, chapter 4.2). The owner's click is the consent, and the
+    /// same item undoes it, so there is no question. Only a failure is shown (D-045); the check mark shows the state.
+    /// </summary>
+    void ToggleStartup()
+    {
+        string exe = Setup.StartupEntry.CurrentExe;
+        Setup.StartupEntry entry = Setup.StartupEntry.Default;
+        string? problem = entry.StateFor(exe) == Setup.StartupState.On ? entry.Disable() : entry.Enable(exe);
+        if (problem is not null) Balloon("うまくいきませんでした", problem, ToolTipIcon.Warning);
+    }
+
+    /// <summary>What to delete after the app has stopped, when the owner chose "アンインストールの準備".</summary>
+    (bool AppState, bool OwnerFiles)? uninstall;
+
+    /// <summary>
+    /// "アンインストールの準備" (requirement 07, chapter 4.5): take out the hooks and the sign-in start, ask whether to
+    /// delete the settings and the logs too (no by default), then quit and show the exe, which the owner deletes.
+    /// The app never deletes itself. The files are deleted after the app has stopped, so nothing writes them again.
+    /// </summary>
+    void PrepareUninstall()
+    {
+        string nl = Environment.NewLine;
+        DialogResult go = MessageBox.Show(
+            "アンインストールの準備をします。次のことを行います。" + nl + nl +
+            "・Claude Code の設定から、この常駐アプリの hooks を外す（ほかの hooks はそのまま）" + nl +
+            "・サインインのときの起動を外す" + nl +
+            "・推論の段の覚えと、hooks の合言葉のファイルを消す" + nl +
+            "・設定とログも消すかを聞く（「いいえ」なら残す）" + nl +
+            "・常駐アプリを終わらせて、exe のあるフォルダを開く。exe は、そこで消してください" + nl + nl +
+            "パッドの割り当ては変えません。元に戻すときは、VIA で保存しておいた割り当てを読み込んでください。" + nl +
+            "進めますか。",
+            "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (go != DialogResult.Yes) return;
+
+        var problems = new List<string>();
+        bool hooksOut = true;
+        if (Hooks.ClaudeHooksFile.IsInstalled() && Hooks.ClaudeHooksFile.Uninstall() is string hookProblem)
+        {
+            problems.Add(hookProblem);
+            hooksOut = false;
+        }
+        if (Setup.StartupEntry.Default.Disable() is string startupProblem) problems.Add(startupProblem);
+
+        bool ownerFiles = MessageBox.Show(
+            "設定ファイル（config.jsonc）、決まり文句、ログ、Claude Code の settings.json の写しも消しますか。" + nl +
+            "「いいえ」を選ぶと残します。あとでまた使うときや、ほかの PC へ写すときは、残してください。",
+            "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+        if (problems.Count > 0)
+        {
+            // Errors only (D-045): say what is left, and still go on with the rest.
+            MessageBox.Show("次のことができませんでした。手で直してください。" + nl + string.Join(nl, problems),
+                "macropad-companion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        Log.Write("uninstall", ("hooks", hooksOut ? "removed" : "failed"), ("ownerFiles", ownerFiles ? "delete" : "keep"));
+        // The token goes only when the hooks are out; hooks that still carry it would fail without it anyway.
+        uninstall = (hooksOut, ownerFiles);
+        ExitThread();
+    }
+
+    /// <summary>Runs after everything has stopped and saved its files.</summary>
+    void FinishUninstall()
+    {
+        if (uninstall is not (bool appState, bool ownerFiles)) return;
+        var failed = new List<string>();
+        if (appState) failed.AddRange(Setup.LeftoverFiles.DeleteAppState(AppPaths.SettingsFolder));
+        if (ownerFiles)
+        {
+            Log.Stop();
+            failed.AddRange(Setup.LeftoverFiles.DeleteOwnerFiles(AppPaths.SettingsFolder, AppPaths.LogFolder, Hooks.ClaudeHooksFile.BackupPath));
+        }
+        if (failed.Count > 0)
+            MessageBox.Show("次のファイルを消せませんでした。手で消してください。" + Environment.NewLine + string.Join(Environment.NewLine, failed),
+                "macropad-companion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        Setup.LeftoverFiles.ShowExe(Setup.StartupEntry.CurrentExe);
     }
 
     /// <summary>The icon shows the most urgent state of all sessions (requirement 05, chapter 2.4).</summary>
@@ -257,6 +349,7 @@ internal sealed class TrayApp : ApplicationContext
             app.Dispose();
             config.Dispose();
             invoker.Dispose();
+            FinishUninstall();
         }
         base.Dispose(disposing);
     }

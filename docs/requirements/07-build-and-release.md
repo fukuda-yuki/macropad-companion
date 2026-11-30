@@ -125,7 +125,8 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 ### 4.2 サインインのときの起動
 
 - タスクトレイのメニューで本人が選んだときだけ、`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` に入れる（08、D-008）。スタートアップのフォルダとタスク スケジューラは使わない。
-- 外すのも、同じメニューで行う。タスクマネージャーの「スタートアップ アプリ」からも止められる見込み（推測）。
+- メニューの項目は「サインインのときに起動する」で、入っていると印が付く。外すのも、同じ項目で行う（作った。#87、D-050）。
+- タスクマネージャーの「スタートアップ アプリ」で止めたときは、Windows がその印を別の場所（`...\Explorer\StartupApproved\Run`）に書く。常駐アプリは、その印があれば止まっているとみなす。メニューで選び直すと、その印も消して、起動するようにする。
 - exe の場所を変えたら、メニューで入れ直す。古い場所を指したままになるため。
 
 ### 4.3 hooks を入れる、外す
@@ -134,7 +135,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 
 1. 本人が、タスクトレイのメニューで「Claude の hooks を入れる」を選ぶ。
 2. 常駐アプリは、足すもの（イベントの一覧、URL、書き換えるファイル）を画面に出す。本人が「入れる」を押したときだけ進む。
-3. 今の `%USERPROFILE%\.claude\settings.json` を、同じフォルダの `settings.json.macropad-companion-backup` に写す。写しは 1 つだけで、次に書き換えるときに上書きする。
+3. 今の `%USERPROFILE%\.claude\settings.json` を、同じフォルダの `settings.json.macropad-companion.bak` に写す。写しは 1 つだけで、次に書き換えるときに上書きする。
 4. 一時ファイルに書いてから、置き換える。ほかのツールの hooks は残す。`settings.json` が壊れていたら、触らずに知らせる。
 5. 書いたあとに読み直して、入ったことを確かめる。
 
@@ -155,7 +156,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 
 ### 4.5 外す（アンインストール）
 
-タスクトレイのメニューの「アンインストールの準備」で、次を順に行う。
+タスクトレイのメニューの「アンインストールの準備」で、次を順に行う（作った。#87、D-050。Copilot の hooks は #37 で入れることになったときに足す）。
 
 1. Claude と Copilot の hooks から、自分の分を消す（4.3）。
 2. サインインのときの起動を消す（4.2）。
@@ -169,7 +170,7 @@ SmartScreen は、ダウンロードしたプログラムを、評判（多く�
 | `HKCU\...\Run` の自分の値 | サインインのときの起動 | 消す |
 | `%APPDATA%\macropad-companion\state.json`、`secret.json` | 推論の段の覚え、トークン | 消す。hooks を外せば、トークンは要らない |
 | `%APPDATA%\macropad-companion\config.jsonc`、`app-settings.json`、`config.schema.json` | 設定と決まり文句 | 聞く。既定は残す |
-| `%USERPROFILE%\.claude\settings.json.macropad-companion-backup` | `settings.json` の写し | 聞く。既定は残す |
+| `%USERPROFILE%\.claude\settings.json.macropad-companion.bak` | `settings.json` の写し | 聞く。既定は残す |
 | `%LOCALAPPDATA%\macropad-companion\logs\` | ログ | 聞く。既定は残す |
 | `%LOCALAPPDATA%\Programs\macropad-companion\` | exe | 本人が消す |
 | パッド | VIA の割り当て | 常駐アプリは触らない。戻すなら、1 章の 6 で保存した割り当てを VIA で読み込む |

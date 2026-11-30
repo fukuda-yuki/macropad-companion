@@ -21,7 +21,7 @@
 
 Claude が許可を待っているかどうかは、タスクトレイのアイコンの色でわかります。アプリは、エラーのとき以外は通知を出しません。
 
-まだできないことは、Copilot App の状態を受け取ること（[#37](https://github.com/fukuda-yuki/macropad-companion/issues/37)）、パッドの光で状態を知らせること（[#38](https://github.com/fukuda-yuki/macropad-companion/issues/38)）、サインインのときに自分で起動すること（[#87](https://github.com/fukuda-yuki/macropad-companion/issues/87)）、英語の表示の Claude Desktop で動くこと（[#88](https://github.com/fukuda-yuki/macropad-companion/issues/88)）です。
+まだできないことは、Copilot App の状態を受け取ること（[#37](https://github.com/fukuda-yuki/macropad-companion/issues/37)）、パッドの光で状態を知らせること（[#38](https://github.com/fukuda-yuki/macropad-companion/issues/38)）です。Claude Desktop の表示は、日本語と英語で動きます。サインインのときに自分で起動することと、アンインストールの準備は、タスクトレイのメニューで選べます。
 
 ## どんなふうに使うか
 

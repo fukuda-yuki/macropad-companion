@@ -226,7 +226,7 @@ public static class ConfigReader
             if (levels.Distinct().Count() != levels.Count) ctx.Error(lv.Line, "「levels」に同じ段が 2 回あります。");
         }
 
-        var names = new Dictionary<string, string>();
+        var names = new Dictionary<string, IReadOnlyList<string>>();
         JNode? nm = e["names"];
         if (nm is not null && ctx.Expect(nm, JKind.Object, "「names」"))
         {
@@ -234,9 +234,13 @@ public static class ConfigReader
             {
                 if (levels.Count > 0 && !levels.Contains(p.Name))
                     ctx.Error(p.Line, NameSuggester.WithHint($"「names」の「{p.Name}」は「levels」にありません。", p.Name, levels));
-                else if (p.Value.Kind != JKind.String || string.IsNullOrWhiteSpace(p.Value.Text))
-                    ctx.Error(p.Line, $"「names」の「{p.Name}」は、画面に出る段の名前を文字で書いてください。");
-                else names[p.Name] = p.Value.Text!;
+                else if (p.Value.Kind == JKind.String && !string.IsNullOrWhiteSpace(p.Value.Text))
+                    names[p.Name] = [p.Value.Text!];
+                // Several names: one for each language of the app (#88).
+                else if (p.Value.Kind == JKind.Array && p.Value.Items.Count > 0 && p.Value.Items.All(i => i.Kind == JKind.String && !string.IsNullOrWhiteSpace(i.Text)))
+                    names[p.Name] = p.Value.Items.Select(i => i.Text!).ToList();
+                else
+                    ctx.Error(p.Line, $"「names」の「{p.Name}」は、画面に出る段の名前を文字か、文字の並びで書いてください。例: \"高\" か [\"高\", \"High\"]");
             }
         }
 
