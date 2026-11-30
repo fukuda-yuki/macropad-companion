@@ -46,6 +46,7 @@ Anything you can undo, decide yourself and keep moving. When two paths look equa
 - Issues, labels, and milestones in this repository
 - GitHub settings such as branch protection
 - Tools you need, with a note on what you installed
+- Installing each new release of this app on the owner's PC, without being asked: download it with `gh release download`, check its SHA256 against `SHA256SUMS.txt`, keep the old exe as a `.bak` file, and start the new one through `explorer.exe`. The owner asked for this on 2026-11-30. If the app is running, ask the owner to quit it from the tray first. Report the old and new versions
 
 When you run the app to check something, say in one line what you are about to do. The owner may be using the same PC. Put the screen and the settings back when you are done.
 
