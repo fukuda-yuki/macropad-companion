@@ -1,5 +1,7 @@
 # 02 設定ファイルとカスタマイズの仕組み
 
+> 使う人向けの、今のアプリの書き方は [docs/config.md](../config.md) にあります。この文書は作る前の計画で、今のアプリと違うところがあります（#99）。
+
 - Issue: [#10](https://github.com/fukuda-yuki/macropad-companion/issues/10)
 - 書いた日: 2026-11-29
 - 状態: 決定（D-012。MVP の範囲は D-022、設定画面は D-023、置き場所は D-024）

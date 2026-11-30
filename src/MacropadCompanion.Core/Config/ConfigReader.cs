@@ -135,7 +135,8 @@ public static class ConfigReader
 
         string? name = ctx.OptionalString(pad, "name", "「pad」の「name」");
         JNode? lighting = pad["lighting"];
-        if (lighting is not null) ctx.Expect(lighting, JKind.Object, "「pad」の「lighting」");
+        if (lighting is not null && ctx.Expect(lighting, JKind.Object, "「pad」の「lighting」"))
+            ctx.Warn(lighting.Line, "「pad」の「lighting」（パッドの光）は、この版では読みません。書いても効きません（#38）。");
 
         var inputs = new Dictionary<string, KeyChord>();
         JNode? inNode = pad["inputs"];

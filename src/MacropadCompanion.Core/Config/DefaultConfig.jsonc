@@ -1,6 +1,6 @@
 // macropad-companion の設定ファイルです。保存すると、すぐ反映されます。
 // 書き方に誤りがあると、前の設定のまま動き、何行目が悪いかを知らせます。
-// 書き方の説明: https://github.com/fukuda-yuki/macropad-companion/blob/main/docs/requirements/02-config.md
+// 書き方の説明: https://github.com/fukuda-yuki/macropad-companion/blob/main/docs/config.md
 {
   "$schema": "./config.schema.json",
   "version": 1,
