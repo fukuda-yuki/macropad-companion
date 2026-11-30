@@ -4,6 +4,22 @@
 
 > **いまの状態: 所有者の PC で毎日使っている（v0.9.1、2026-12-01）**。最初に作る範囲（MVP）は、すべて入りました。いまは、ほかの人にも配れる形にしている途中です（M4、[#91](https://github.com/fukuda-yuki/macropad-companion/issues/91)）。新しい PC への入れ方は [docs/install.md](docs/install.md)、PC での確かめ方は [docs/checks/pc-checklist.md](docs/checks/pc-checklist.md) にあります。
 
+## 使い始める
+
+### 要るもの
+
+- Windows の PC と、.NET 10 のデスクトップ用ランタイム（ないときは、exe を起動すると入れるためのリンクが出ます）
+- Claude Desktop（Code タブ。表示は日本語か英語）か、GitHub Copilot App。どちらか片方でも使えます
+- F13〜F24 を送れるマクロパッド。DOIO KB16-01 なら、[割り当てのファイル](tools/via/layouts/kb16-01-v3.4.layout.json)を VIA で読み込むだけです
+
+### 入れ方
+
+1. [Releases](https://github.com/fukuda-yuki/macropad-companion/releases) から `macropad-companion.exe` を落とし、`%LOCALAPPDATA%\Programs\macropad-companion\` に置きます。
+2. ダブルクリックして起動します。署名のない exe なので、「Windows によって PC が保護されました」が出たら、「詳細情報」を押してから「実行」を押します。
+3. タスクトレイのアイコンを右クリックして、「Claude の知らせを受け取る（hooks を入れる）」を選びます。PC を起動するたびに自分で起動したくなければ、「サインインのときに起動する」も選びます。
+
+くわしい手順、ほかのパッドで使うとき、やめ方（メニューの「アンインストールの準備」）は [docs/install.md](docs/install.md) にあります。
+
 ## いまできること
 
 パッドのキーを押すと、常駐アプリが次のことをします。どれも、前に出ているアプリ（Claude Desktop か GitHub Copilot App）に合わせて動きます。
@@ -29,7 +45,9 @@ Claude が許可を待っているかどうかは、タスクトレイのアイ�
 
 アプリは、UI Automation（画面の部品を外から読んだり押したりする Windows の仕組み）で、入力欄やボタンを探して操作します。常駐アプリの作りは [docs/design/01-architecture.md](docs/design/01-architecture.md) にあります。
 
-## なぜ作るのか
+## ここから下は、作った経緯と考え方です
+
+### なぜ作るのか
 
 KB16 は VIA でキーの割り当てを変えられます。VIA だけでキー配置 v1.4 まで作りましたが、パッド単体では次のことができませんでした。
 
@@ -47,7 +65,7 @@ OpenAI の Codex Micro は、ChatGPT のデスクトップアプリが状態を�
 
 詳しい経緯と調べたことは [docs/research/00-starting-point.md](docs/research/00-starting-point.md) にあります。
 
-## Codex Micro との違い
+### Codex Micro との違い
 
 Codex Micro は、OpenAI と Work Louder が作った専用の機器です。ChatGPT のデスクトップアプリと組み合わせて動き、アプリが持っているチャットの状態を、キーの色で知らせます。このリポジトリは、同じことを手持ちのパッドと、Claude や Copilot の組み合わせでやろうとするものです。
 
@@ -63,7 +81,7 @@ Codex Micro は、OpenAI と Work Louder が作った専用の機器です。Cha
 
 操作の感じは Codex Micro から借ります（2 回押しでアプリを前に出す、状態を色や通知で見せる、ダイヤルで推論を変える）。ただし、Codex Micro はアプリと機器が一体なので、状態も推論も正確です。こちらはアプリの外から同じことをするので、アプリの画面が変わると、効かなくなる操作があります。そのときは、設定ファイルのボタンの名前を直します。
 
-## 考え方（仮）
+### 考え方（仮）
 
 ```mermaid
 flowchart LR
@@ -83,7 +101,7 @@ flowchart LR
 
 細かい方式は [docs/DECISIONS.md](docs/DECISIONS.md) にあります。
 
-## 作りの約束（決定）
+### 作りの約束（決定）
 
 - C# で作る。Windows の常駐 exe 1 つ。インストールは不要で、管理者権限も要らない
 - .NET 10 で作る。.NET は exe に詰めず、PC に入っているもの（会社の PC にも入っている）を使う。.NET Framework 4.8 は使わない
@@ -91,7 +109,7 @@ flowchart LR
 - ウイルス対策ソフトに誤認されにくい作りにする。グローバルのキーボードフックを使わず、待ち受けは 127.0.0.1 だけ。自動起動は本人が選んだときだけ。配布前に Defender と会社のセキュリティで確かめる
 - パッドのキーの大半は VIA に残す。このアプリが受け持つのは、VIA ではできないことと、VIA では不自然になることだけ
 
-## ゴール
+### ゴール
 
 1. ノブで推論の強さを 1 段ずつ上げ下げでき、今の段がわかる
 2. 常駐アプリが受け持つキーの意味が、前面のアプリに合わせて自動で切り替わる。パッドでアプリを選ぶと、そのアプリが前に出る
@@ -102,7 +120,7 @@ flowchart LR
 
 新しいセッション、セッションの切り替えなど、VIA のキーで足りる操作は VIA に残します。
 
-## 当面やらないこと
+### 当面やらないこと
 
 - パッドのファームウェアの書き換え（まずは VIA のまま使う。元に戻せるなら、あとでやってもよい）
 - ハードウェアを足すこと（BLE の小さな機器など）
@@ -113,7 +131,7 @@ flowchart LR
 
 要件定義で決めました（D-022）。「他の人への配布」は、最初はやらないことに入れていましたが、2026-12-01 に、配れる形にすると決めました（D-048、[#91](https://github.com/fukuda-yuki/macropad-companion/issues/91)）。
 
-## 進め方
+### 進め方
 
 | 段階 | 内容 | マイルストーン |
 |---|---|---|
