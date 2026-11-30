@@ -18,9 +18,9 @@
       "front.browser": "F19",
       "approve": "F20",
       "deny": "F21",
-      "waiting": "F22",
+      "snippet2": "F22",
       "dictation": "F23",
-      "snippets": "F24"
+      "snippet1": "F24"
     }
   },
 
@@ -33,9 +33,9 @@
       // 承認は、どのアプリが前にあっても効くように共通に置く
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
       { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
-      { "input": "waiting", "action": { "type": "goToWaiting" } },
-      // 定型文の一覧を出す。出ている間はノブ C を回して選び、押して入れる。このキーをもう一度押すと閉じる
-      { "input": "snippets", "action": { "type": "snippets", "prev": "knobC.left", "next": "knobC.right", "choose": "knobC.press" } }
+      // 1 つのキーで 1 つの決まり文句を入れる。名前は、タスクトレイの「設定（決まり文句）」の名前と同じにする
+      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて" } },
+      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明" } }
     ]
   },
 
@@ -47,7 +47,7 @@
       "match": { "process": ["claude.exe"] },
       // Claude Desktop はストアと同じ形（MSIX）で入るので、アプリの ID で起動する
       "launch": { "appId": "Claude_pzs8sxrjxfjjc!Claude" },
-      // 入力欄は、種類が Edit でクラスが ProseMirror の部品
+      // 入力欄は、種類が Edit で、クラスに ProseMirror の語を含む部品
       "focusInput": { "uia": { "controlType": "Edit", "className": "ProseMirror" } },
       // 送信ボタンは、入力欄が空のときは押せない。決まり文句のあとに Enter を押すかを、これで決める
       "sendButton": { "uia": { "controlType": "Button", "name": "送信" } },

@@ -22,6 +22,23 @@ internal sealed class TrayApp : ApplicationContext
 
     public static Icon AppIcon { get; } = LoadIcon();
 
+    /// <summary>The tray item: ask, then put the first form of config.jsonc back and keep the old file (D-039).</summary>
+    void ResetConfig()
+    {
+        DialogResult answer = MessageBox.Show(
+            "設定ファイル（config.jsonc）を、このバージョンの最初の形に戻します。" + Environment.NewLine +
+            "今のファイルは、同じフォルダに「config-<日時>.jsonc.bak」として残します。" + Environment.NewLine +
+            "決まり文句（設定画面で変えた分）は、そのままです。戻しますか。",
+            "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes) return;
+        string? kept = config.ResetToDefault(out string? error);
+        if (kept is null)
+            Balloon("macropad-companion", error!, ToolTipIcon.Warning);
+        else
+            Balloon("macropad-companion",
+                kept.Length > 0 ? $"設定ファイルを最初の形に戻しました。前のファイルは {kept} です。" : "設定ファイルを書き出しました。", ToolTipIcon.Info);
+    }
+
     public TrayApp()
     {
         _ = invoker.Handle; // create the handle, so BeginInvoke works from other threads
@@ -44,6 +61,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("直近の入力を見る", null, (_, _) => ShowDiagnostics());
         menu.Items.Add("設定ファイルを開く", null, (_, _) => Open(config.ConfigPath));
         menu.Items.Add("設定を読み直す", null, (_, _) => config.Reload());
+        menu.Items.Add("設定ファイルを最初の形に戻す", null, (_, _) => ResetConfig());
         menu.Items.Add("設定のフォルダを開く", null, (_, _) => Open(AppPaths.SettingsFolder));
         menu.Items.Add("ログのフォルダを開く", null, (_, _) => { Directory.CreateDirectory(AppPaths.LogFolder); Open(AppPaths.LogFolder); });
         menu.Items.Add(new ToolStripSeparator());

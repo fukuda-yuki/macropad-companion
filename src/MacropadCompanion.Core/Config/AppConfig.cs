@@ -108,7 +108,7 @@ public sealed record ActionSpec(string Type, JNode Node)
     public static readonly IReadOnlyList<string> KnownTypes =
     [
         "bringToFront", "focusInput", "effort", "sendKeys", "typeText", "sequence",
-        "approve", "goToWaiting", "snippets", "dictation", "profile", "run",
+        "approve", "goToWaiting", "snippets", "snippet", "dictation", "profile", "run",
     ];
 }
 

@@ -57,14 +57,40 @@ public sealed class SnippetTests
     }
 
     [TestMethod]
-    public void TheDefaultConfigHasTheSnippetsKnobAndSendButtons()
+    public void TheDefaultConfigHasOneKeyPerSnippetAndSendButtons()
     {
+        // R3C2 (F24) puts in 続けて and R3C4 (F22) puts in 日本語で説明, one press each (D-039).
         ConfigResult r = ConfigReader.Read(DefaultConfig.Text);
         Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
-        Binding b = r.Config!.Global.Single(x => x.Input == "snippets");
-        Assert.AreEqual(new SnippetsAction("knobC.left", "knobC.right", "knobC.press"), b.Action!.Details);
+        Assert.AreEqual(new SnippetAction("続けて"), r.Config!.Global.Single(x => x.Input == "snippet1").Action!.Details);
+        Assert.AreEqual(new SnippetAction("日本語で説明"), r.Config.Global.Single(x => x.Input == "snippet2").Action!.Details);
+        Assert.AreEqual("F24", r.Config.Pad.Inputs["snippet1"].Text);
+        Assert.AreEqual("F22", r.Config.Pad.Inputs["snippet2"].Text);
+        // The names are those of the first snippets, so the keys work on the first start.
+        foreach (Binding b in r.Config.Global.Where(x => x.Action?.Details is SnippetAction))
+            Assert.IsTrue(AppSettings.Sample.Snippets.Any(s => s.Name == ((SnippetAction)b.Action!.Details!).Name), b.Input);
+        Assert.IsFalse(r.Config.Global.Any(x => x.Action?.Details is SnippetsAction));
         Assert.IsNotNull(r.Config.Profiles.Single(p => p.Id == "claude").SendButton);
         Assert.IsNotNull(r.Config.Profiles.Single(p => p.Id == "copilot").SendButton);
+    }
+
+    [TestMethod]
+    public void ReadsTheOneSnippetAction()
+    {
+        ConfigResult r = ConfigReader.Read(Config("""{ "type": "snippet", "name": "続けて" }"""));
+        Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
+        Assert.AreEqual(new SnippetAction("続けて"), r.Config!.Global.Single().Action!.Details);
+    }
+
+    [TestMethod]
+    public void TheOneSnippetActionNeedsAName()
+    {
+        ConfigResult missing = ConfigReader.Read(Config("""{ "type": "snippet" }"""));
+        Assert.IsFalse(missing.Ok);
+        StringAssert.Contains(missing.Errors[0].Text, "「name」がありません");
+
+        ConfigResult extra = ConfigReader.Read(Config("""{ "type": "snippet", "name": "続けて", "enter": true }"""));
+        Assert.IsTrue(extra.Errors.Concat(extra.Warnings).Any(m => m.Text.Contains("enter")), "an unknown key is reported");
     }
 
     [TestMethod]

@@ -126,6 +126,33 @@ internal sealed class ConfigService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Put the first form of config.jsonc back, only when the owner asks from the tray menu (D-039).
+    /// The old file is kept next to it as config-<date>.jsonc.bak, so nothing is lost. The watcher reads the new file.
+    /// Returns the name of the kept file, or null with an error.
+    /// </summary>
+    public string? ResetToDefault(out string? error)
+    {
+        error = null;
+        string? kept = null;
+        try
+        {
+            if (File.Exists(ConfigPath))
+            {
+                kept = $"config-{DateTime.Now:yyyyMMdd-HHmmss}.jsonc.bak";
+                File.Move(ConfigPath, Path.Combine(folder, kept), overwrite: false);
+            }
+            WriteIfMissing(ConfigPath, DefaultConfig.Text);
+            Log.Write("config", ("reset", "default"), ("kept", kept));
+            return kept ?? "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            error = $"設定ファイルを戻せませんでした（{e.GetType().Name}）。";
+            return null;
+        }
+    }
+
     /// <summary>Write the file through a temporary file and a rename, only when it does not exist.</summary>
     static void WriteIfMissing(string path, string text)
     {

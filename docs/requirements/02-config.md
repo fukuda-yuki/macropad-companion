@@ -21,7 +21,7 @@
   - U5: 承認
   - U8: 状態を知る（タスクトレイ、Windows の通知、パッドの照明）
   - U9: 待っているセッションのアプリを前に出す
-  - U12: 決まり文句の一覧を出すキー（文面は設定画面で変える。10 章）
+  - U12: 1 つのキーで 1 つの決まり文句を入れる（文面は設定画面で変える。10 章、D-039）
   - U6（Should）: Claude の音声入力を始める、止める
 - 7 章のサンプルで、これらがすべて書けることを確かめた。
 
@@ -82,7 +82,7 @@
   - `double`（2 回押す）: `options.doublePressMs`（既定 350 ミリ秒）の間に 2 回。このキーの `press` は、2 回目が来ないとわかるまで遅れる
   - `hold`（長押し）: `options.holdMs` より長く押す。キーの繰り返しで判定する（#7 の調査の 6 章）
 - 同時押しは書けない（#6 の調査の 2.3）。
-- ノブは、1 クリック（1 目盛り）が 1 回の `press` になる。パッドが 1 目盛りで同じキーを何回も送るときは、`options.knobPulsesPerClick`（既定 2。KB16-01 は 2 回送る、#69）で回数を書く。アプリは 1 目盛りの最初のキーだけを数え、残りを捨てる。対象は、推論の強さを 1 段ずつ変える入力と、決まり文句の一覧で選ぶ入力。速く回したときの間引きは、推論の強さのアクションの中で行う（#12）。
+- ノブは、1 クリック（1 目盛り）が 1 回の `press` になる。パッドが 1 目盛りで同じキーを何回も送るときは、`options.knobPulsesPerClick`（既定 2。KB16-01 は 2 回送る、#69）で回数を書く。アプリは 1 目盛りの最初のキーだけを数え、残りを捨てる。対象は、推論の強さを 1 段ずつ変える入力と、決まり文句の一覧で選ぶ入力（一覧を割り当てたとき）。速く回したときの間引きは、推論の強さのアクションの中で行う（#12）。
 
 ## 6. アクションの書き方
 
@@ -98,7 +98,8 @@
 | `sequence` | アクションを順に行う | `steps`（アクションの並び）。`{ "type": "wait", "ms": 100 }` で待つ | 入れる |
 | `approve` | 許可待ちに返事をする（[#5 の調査の 1.5](../research/05-agent-status.md#15-承認を返すpermissionrequest)） | `decision`（`allowOnce` か `deny`）、`confirm`（1 回目は中身を見せ、2 回目で答える。既定は `true`。[要件 05 の 4.3](05-status-and-approval.md#43-押したときの流れclaude)） | 入れる（U5） |
 | `goToWaiting` | 待っているセッション（許可待ち、入力待ち、完了の順）のアプリを前に出す。Copilot では、できればそのセッションを開く | なし | 入れる（U9） |
-| `snippets` | 決まり文句の一覧を出す。ノブ C で選び、押すと入る（[要件 01 の 4 章](01-use-cases.md#4-決まり文句と常駐アプリの設定画面)） | なし。文面は `app-settings.json` | 入れる（U12） |
+| `snippet` | 決まり文句を 1 つ入れる。1 つのキーで 1 つの決まり文句（D-039） | `name`（設定画面の決まり文句の名前）。文面と Enter を押すかは `app-settings.json` | 入れる（U12） |
+| `snippets` | 決まり文句の一覧を出す。ノブ C で選び、押すと入る（[要件 01 の 4 章](01-use-cases.md#4-決まり文句と常駐アプリの設定画面)）。v0.8.2 から既定の割り当てでは使わない | `prev`、`next`、`choose`（一覧で動かす、選ぶ入力）。文面は `app-settings.json` | 入れる（U12） |
 | `dictation` | 音声入力を始める、止める。やり方は、そのプロファイルの `dictation` で決める | なし | Should（U6） |
 | `profile` | プロファイルを固定する、固定をやめる | `mode`（`lock` か `unlock`） | 後回し |
 | `run` | ほかのプログラムを動かす | `path`、`args` | 後回し |
@@ -129,9 +130,9 @@
       "front.browser": "F19",
       "approve": "F20",
       "deny": "F21",
-      "waiting": "F22",
+      "snippet2": "F22",
       "dictation": "F23",
-      "snippets": "F24"
+      "snippet1": "F24"
     },
     // 照明で状態を出すときに使う（#6 の調査の 3.2）
     "lighting": { "type": "via", "vendorId": "0xD010", "productId": "0x1601" }
@@ -146,9 +147,9 @@
       // 承認は、どのアプリが前にあっても効くように共通に置く（要件 05 の 4.2）
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
       { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
-      { "input": "waiting", "action": { "type": "goToWaiting" } },
-      // 決まり文句の一覧。出ている間は、ノブ C で選んで押して入れる（01 の 4 章、#52）
-      { "input": "snippets", "action": { "type": "snippets", "prev": "knobC.left", "next": "knobC.right", "choose": "knobC.press" } }
+      // 1 つのキーで 1 つの決まり文句（D-039）。名前は設定画面の決まり文句の名前
+      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて" } },
+      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明" } }
     ]
   },
 

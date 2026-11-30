@@ -17,7 +17,7 @@ namespace MacropadCompanion;
 /// <summary>
 /// Connects the pad keys, the press detector, the bindings and the settings (design 01, chapter 4).
 /// Everything here runs on the UI thread (D-029). Actions on other apps go to the action thread.
-/// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), dictation (#55),
+/// Built so far: bringToFront (#49), focusInput (#50), effort (#51), snippets (#52), snippet (D-039), dictation (#55),
 /// the status from the hooks and goToWaiting (#53),
 /// approve (#54). The other action types come in later issues.
 /// </summary>
@@ -198,6 +198,9 @@ internal sealed class AppController : IDisposable
                 case SnippetsAction sa:
                     OnSnippets(sa, r.Profile, Record);
                     break;
+                case SnippetAction one:
+                    OnSnippet(one, r.Profile, Record);
+                    break;
                 case ApproveAction aa:
                     OnApprove(aa, text => Record(text, "approve", null));
                     break;
@@ -337,6 +340,31 @@ internal sealed class AppController : IDisposable
         overlay.ShowText(picker.Render(), window, null);
         SchedulePicker();
         record("決まり文句の一覧を出しました", "snippets-open", null);
+    }
+
+    /// <summary>A key for one snippet (D-039): put that snippet in at once, found by its name in app-settings.json.</summary>
+    void OnSnippet(SnippetAction action, Profile? profile, Action<string, string, long?> record)
+    {
+        IReadOnlyList<ConfigMessage> problems = Snippets.Load();
+        if (problems.Count > 0)
+            Notice?.Invoke("決まり文句のファイルに誤りがあります。前の決まり文句を使います。" + Environment.NewLine + string.Join(Environment.NewLine, problems.Take(2)), true);
+        IntPtr window = WindowFinder.ForegroundRoot();
+        Snippet? snippet = Snippets.Current.Snippets.FirstOrDefault(s => s.Name == action.Name);
+        if (snippet is null)
+        {
+            string text = $"決まり文句「{action.Name}」がありません。タスクトレイのメニューの「設定（決まり文句）」で、同じ名前の決まり文句を作ってください";
+            Notice?.Invoke(text, true);
+            record(text, "snippet-missing", null);
+            return;
+        }
+        runner.Enqueue("snippet",
+            () => SnippetTyper.Type(window, profile, snippet),
+            (outcome, ms) =>
+            {
+                record(outcome.Message, outcome.Ok ? "ok" : "failed", ms);
+                if (outcome.Ok) overlay.ShowText(outcome.Message, window, 1500);
+                else Notice?.Invoke(outcome.Message, true);
+            });
     }
 
     /// <summary>
