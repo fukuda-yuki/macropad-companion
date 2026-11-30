@@ -32,6 +32,8 @@ public static class ConfigReader
     static readonly string[] SnippetsActionKeys = ["type", "prev", "next", "choose"];
     static readonly string[] SnippetActionKeys = ["type", "name", "enter"];
     static readonly string[] ApproveActionKeys = ["type", "decision", "confirm"];
+    static readonly string[] SendKeysActionKeys = ["type", "keys"];
+    static readonly string[] StopActionKeys = ["type", "keys"];
 
     public static ConfigResult Read(string text)
     {
@@ -101,13 +103,22 @@ public static class ConfigReader
                 ctx.Error(at.Line, $"「launch」が true ですが、プロファイル「{a.ProfileId}」に起動のしかた（「launch」の「path」か「appId」）がありません。");
         }
 
+        StatusNotify notify = StatusNotify.Default;
         JNode? status = root["status"];
-        if (status is not null) ctx.Expect(status, JKind.Object, "「status」");
+        if (status is not null && ctx.Expect(status, JKind.Object, "「status」")
+            && status["notify"] is { } n && ctx.Expect(n, JKind.Object, "「status」の「notify」"))
+        {
+            notify = new StatusNotify(
+                ctx.OptionalBool(n, "permission", "「notify」の「permission」") ?? notify.Permission,
+                ctx.OptionalBool(n, "input", "「notify」の「input」") ?? notify.Input,
+                ctx.OptionalBool(n, "done", "「notify」の「done」") ?? notify.Done,
+                ctx.OptionalBool(n, "error", "「notify」の「error」") ?? notify.Error);
+        }
 
         ConfigOptions options = ReadOptions(ctx, root["options"]);
 
         if (ctx.HasErrors || pad is null) return ctx.Result(null);
-        return ctx.Result(new AppConfig(1, pad, global, profiles, options));
+        return ctx.Result(new AppConfig(1, pad, global, profiles, options) { Notify = notify });
     }
 
     static PadConfig? ReadPad(Context ctx, JNode root, HashSet<string> declared)
@@ -430,8 +441,47 @@ public static class ConfigReader
             "snippets" => ReadSnippetsAction(ctx, a) is { } sn ? new ActionSpec(type, a) { Details = sn } : null,
             "snippet" => ReadSnippetAction(ctx, a) is { } one ? new ActionSpec(type, a) { Details = one } : null,
             "approve" => ReadApproveAction(ctx, a) is { } ap ? new ActionSpec(type, a) { Details = ap } : null,
+            "sendKeys" => ReadSendKeysAction(ctx, a) is { } sk ? new ActionSpec(type, a) { Details = sk } : null,
+            "stop" => ReadStopAction(ctx, a) is { } st ? new ActionSpec(type, a) { Details = st } : null,
             _ => new ActionSpec(type, a),
         };
+    }
+
+    /// <summary>Keys to send to the app in front: one key such as "Ctrl+Alt+B", or several to send one after another.</summary>
+    static SendKeysAction? ReadSendKeysAction(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, SendKeysActionKeys, "「sendKeys」のアクション");
+        JNode? k = a["keys"];
+        if (k is null) { ctx.Error(a.Line, "「sendKeys」のアクションに「keys」（送るキー）がありません。例: \"keys\": \"Ctrl+Alt+B\""); return null; }
+        IReadOnlyList<string> names = ctx.StringOrList(a, "keys", "「sendKeys」のアクション");
+        if (names.Count == 0) return null;
+        if (names.Count > SendKeysAction.MaxKeys)
+        {
+            ctx.Error(k.Line, $"「keys」に書けるキーは {SendKeysAction.MaxKeys} 個までです。");
+            return null;
+        }
+        var chords = new List<Input.KeyChord>();
+        foreach (string name in names)
+        {
+            Input.KeyChord? chord = Input.KeyChord.TryParse(name, out string? err);
+            if (chord is null) { ctx.Error(k.Line, $"「keys」: {err}"); return null; }
+            chords.Add(chord);
+        }
+        return new SendKeysAction(chords);
+    }
+
+    /// <summary>The stop key: refuse a waiting permission, or send the key that stops the answer (Esc unless "keys" says another).</summary>
+    static StopAction? ReadStopAction(Context ctx, JNode a)
+    {
+        ctx.CheckKeys(a, StopActionKeys, "「stop」のアクション");
+        string text = ctx.OptionalString(a, "keys", "「stop」の「keys」") ?? "Esc";
+        Input.KeyChord? chord = Input.KeyChord.TryParse(text, out string? err);
+        if (chord is null)
+        {
+            ctx.Error((a["keys"] ?? a).Line, $"「keys」: {err}");
+            return null;
+        }
+        return new StopAction(chord);
     }
 
     static EffortAction? ReadEffortAction(Context ctx, JNode a)
@@ -466,9 +516,17 @@ public static class ConfigReader
         {
             case null: return null;
             case "allowOnce": return new Status.ApproveAction(Status.ApproveDecision.AllowOnce, confirm);
+            case "allowSession":
+                // Wider than one answer, so it is always asked first (D-044).
+                if (!confirm)
+                {
+                    ctx.Error(a["confirm"]!.Line, "\"allowSession\"（このセッションではもう聞かない）は、確かめずには返しません。「confirm」を true にするか、消してください。");
+                    return null;
+                }
+                return new Status.ApproveAction(Status.ApproveDecision.AllowSession, true);
             case "deny": return new Status.ApproveAction(Status.ApproveDecision.Deny, confirm);
             default:
-                ctx.Error(a["decision"]!.Line, "「decision」は \"allowOnce\"（1 回だけ許可）か \"deny\"（拒否）にしてください。いつも許可する答えは返しません。");
+                ctx.Error(a["decision"]!.Line, "「decision」は \"allowOnce\"（1 回だけ許可）、\"allowSession\"（許可して、このセッションではもう聞かない）、\"deny\"（拒否）のどれかにしてください。設定ファイルに残る「いつも許可」は返しません。");
                 return null;
         }
     }

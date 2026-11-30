@@ -11,6 +11,34 @@ namespace MacropadCompanion.Apps;
 /// </summary>
 internal static class DictationDriver
 {
+    /// <summary>
+    /// The key was held and has gone up: stop the recording that its press started (D-043). Does nothing when the
+    /// button is not recording, or when it cannot tell (a button that does not report on or off).
+    /// It does not need the app in front: stopping a recording is the safe direction.
+    /// </summary>
+    public static ActionOutcome StopIfRecording(IntPtr window, Profile profile)
+    {
+        if (profile.Dictation is not { } query) return ActionOutcome.Done("録音のボタンの設定がありません", "none");
+        try
+        {
+            AutomationElement? button = UiaDriver.Pick(UiaDriver.FindAll(window, query));
+            if (button is null || !button.TryGetCurrentPattern(TogglePattern.Pattern, out object t))
+                return ActionOutcome.Done($"{profile.Name} の録音が続いているかわからないので、何もしませんでした", "unknown");
+            var toggle = (TogglePattern)t;
+            if (toggle.Current.ToggleState != ToggleState.On) return ActionOutcome.Done($"{profile.Name} は録音していません", "off");
+            toggle.Toggle();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (toggle.Current.ToggleState == ToggleState.On && sw.ElapsedMilliseconds < 500) Thread.Sleep(30);
+            return toggle.Current.ToggleState == ToggleState.On
+                ? ActionOutcome.Failed($"{profile.Name} の録音を止められませんでした。録音のボタンを押してください")
+                : ActionOutcome.Done($"{profile.Name} の録音を止めました", "stopped");
+        }
+        catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException)
+        {
+            return ActionOutcome.Failed($"{profile.Name} の録音を止められませんでした（{e.GetType().Name}）。録音のボタンを押してください");
+        }
+    }
+
     public static ActionOutcome Toggle(IntPtr window, Profile profile)
     {
         if (profile.Dictation is not { } query)

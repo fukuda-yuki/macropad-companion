@@ -17,6 +17,7 @@
       "front.copilot": "F18",
       "front.browser": "F19",
       "approve": "F20",
+      "stop": "F21",
       "snippet2": "F22",
       "dictation": "F23",
       "snippet1": "F24"
@@ -29,9 +30,13 @@
       { "input": "front.claude", "action": { "type": "bringToFront", "profile": "claude", "launch": true } },
       { "input": "front.copilot", "action": { "type": "bringToFront", "profile": "copilot", "launch": true } },
       { "input": "front.browser", "action": { "type": "bringToFront", "profile": "browser" } },
-      // 承認は、どのアプリが前にあっても効くように共通に置く。押すと 1 回だけ許可、長押しで拒否
+      // 承認は、どのアプリが前にあっても効くように共通に置く。押すと 1 回だけ許可
+      // 長押しすると、許可して、このセッションでは同じ操作をもう聞かない（Claude がその選択肢を出したときだけ。D-044）
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
-      { "input": "approve", "on": "hold", "action": { "type": "approve", "decision": "deny", "confirm": false } },
+      { "input": "approve", "on": "hold", "action": { "type": "approve", "decision": "allowSession", "confirm": true } },
+      // 止めるキー。押すと、書きかけの入力欄を空にする。長押しすると、許可待ちを断るか、答えの途中で止める（Esc）
+      { "input": "stop", "action": { "type": "clearInput" } },
+      { "input": "stop", "on": "hold", "action": { "type": "stop" } },
       // 1 つのキーで 1 つの決まり文句を入れる。名前は、タスクトレイの「設定（決まり文句）」の名前と同じにする
       // 押すと入れるだけで送らないので、言葉を足してから送れる。長押しすると入れて送る（D-042）
       { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": false } },
@@ -74,6 +79,7 @@
         { "input": "knobC.right", "action": { "type": "effort", "step": 1 } },
         { "input": "knobC.press", "action": { "type": "effort", "set": "high" } },
         { "input": "focusKey", "action": { "type": "focusInput" } },
+        // 短く押すと録音の開始と停止。押し続けると、押している間だけ録音する
         { "input": "dictation", "action": { "type": "dictation" } }
       ]
     },

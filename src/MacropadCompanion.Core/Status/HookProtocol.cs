@@ -100,6 +100,7 @@ public static class HookProtocol
                 ErrorKind: Text(root, "error"))
             {
                 Preview = eventName == "PermissionRequest" ? PreviewOf(root) : null,
+                Grant = eventName == "PermissionRequest" ? SessionGrant.FromSuggestions(root) : null,
             };
             return new HookCheck(e, 200, "ok");
         }

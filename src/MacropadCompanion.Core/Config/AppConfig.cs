@@ -13,10 +13,20 @@ public sealed record AppConfig(
     IReadOnlyList<Profile> Profiles,
     ConfigOptions Options)
 {
+    /// <summary>The states of a session that show a Windows notification ("status" → "notify").</summary>
+    public StatusNotify Notify { get; init; } = StatusNotify.Default;
+
     /// <summary>The inputs that have a binding with the given press kind, in any list.</summary>
     public bool HasBinding(string input, PressKind on) =>
         Global.Any(b => b.Input == input && b.On == on) ||
         Profiles.Any(p => p.Bindings.Any(b => b.Input == input && b.On == on));
+
+    /// <summary>
+    /// The inputs whose release matters as well as their press: the dictation key records for as long as it is
+    /// held (D-043).
+    /// </summary>
+    public bool WantsRelease(string input) =>
+        Global.Concat(Profiles.SelectMany(p => p.Bindings)).Any(b => b.Input == input && b.Action?.Type == "dictation");
 
     /// <summary>
     /// The inputs that are knob turns: those bound to an effort step, and those that move in the snippet list.
@@ -108,15 +118,45 @@ public sealed record ActionSpec(string Type, JNode Node)
     public static readonly IReadOnlyList<string> KnownTypes =
     [
         "bringToFront", "focusInput", "effort", "sendKeys", "typeText", "sequence",
-        "approve", "goToWaiting", "snippets", "snippet", "dictation", "profile", "run",
+        "approve", "goToWaiting", "snippets", "snippet", "dictation", "clearInput", "stop", "profile", "run",
     ];
 }
+
+/// <summary>The keys of a sendKeys action, sent to the app in front one after another (requirement 02, chapter 6).</summary>
+public sealed record SendKeysAction(IReadOnlyList<KeyChord> Keys)
+{
+    public const int MaxKeys = 8;
+}
+
+/// <summary>
+/// The stop action (D-044): refuse the permission that waits, or, when none waits, send <see cref="Keys"/>
+/// (Esc) to the app in front to stop its answer.
+/// </summary>
+public sealed record StopAction(KeyChord Keys);
 
 /// <summary>Timing and port options (requirement 02, chapters 4 and 5; design 01, chapter 6).</summary>
 /// <param name="KnobPulsesPerClick">How many keys the pad sends for one click of a knob. The DOIO KB16-01 sends 2 (#69).</param>
 public sealed record ConfigOptions(int DoublePressMs, int HoldMs, int HooksPort, int KnobPulsesPerClick = 2)
 {
     public static readonly ConfigOptions Default = new(350, 600, 47613, 2);
+}
+
+/// <summary>
+/// Which states of a session show a Windows notification (requirement 05, chapter 3.4). Without a setting, only
+/// an error does: the app shows no notice except for errors (D-045). The tray icon shows every state by its colour.
+/// </summary>
+public sealed record StatusNotify(bool Permission, bool Input, bool Done, bool Error)
+{
+    public static readonly StatusNotify Default = new(false, false, false, true);
+
+    public bool Wants(Status.AgentState state) => state switch
+    {
+        Status.AgentState.NeedsPermission => Permission,
+        Status.AgentState.NeedsInput => Input,
+        Status.AgentState.Done => Done,
+        Status.AgentState.Error => Error,
+        _ => false,
+    };
 }
 
 /// <summary>A message about the settings, with the line it refers to (0 when it has no line).</summary>

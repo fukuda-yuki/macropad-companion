@@ -39,7 +39,7 @@ public sealed class ConfigReaderTests
         ConfigResult r = Read(DefaultConfig.Text);
         Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
         Assert.IsEmpty(r.Warnings, string.Join("\n", r.Warnings));
-        Assert.HasCount(11, r.Config!.Pad.Inputs); // F21 is free since D-041
+        Assert.HasCount(12, r.Config!.Pad.Inputs); // F21 is the stop key since D-044
         Assert.IsTrue(r.Config.Pad.Inputs.Values.All(k => k.IsRecommendedPadKey));
         Assert.AreEqual(new ConfigOptions(350, 600, 47613), r.Config.Options);
         Assert.AreEqual("claude", r.Config.Profiles[0].Id);
@@ -134,8 +134,37 @@ public sealed class ConfigReaderTests
     {
         string text = Minimal.Replace(
             "\"bindings\": [ { \"input\": \"focusKey\", \"action\": { \"type\": \"focusInput\" } } ]",
-            "\"bindings\": [ { \"input\": \"focusKey\", \"action\": { \"type\": \"focusInput\" } },\n { \"input\": \"focusKey\", \"on\": \"press\", \"action\": { \"type\": \"sendKeys\" } } ]");
+            "\"bindings\": [ { \"input\": \"focusKey\", \"action\": { \"type\": \"focusInput\" } },\n { \"input\": \"focusKey\", \"on\": \"press\", \"action\": { \"type\": \"sendKeys\", \"keys\": \"Ctrl+B\" } } ]");
         StringAssert.Contains(SingleError(text).Text, "2 つ");
+    }
+
+    [TestMethod]
+    public void SendKeysReadsOneKeyOrSeveral()
+    {
+        const string one = "{ \"type\": \"focusInput\" }";
+        var single = (SendKeysAction)Read(Minimal.Replace(one, "{ \"type\": \"sendKeys\", \"keys\": \"Ctrl+Alt+B\" }")).Config!.Profiles[0].Bindings[0].Action!.Details!;
+        Assert.AreEqual("Ctrl+Alt+B", single.Keys.Single().Text);
+        var several = (SendKeysAction)Read(Minimal.Replace(one, "{ \"type\": \"sendKeys\", \"keys\": [\"Ctrl+A\", \"Backspace\"] }")).Config!.Profiles[0].Bindings[0].Action!.Details!;
+        CollectionAssert.AreEqual(new[] { 0x41, 0x08 }, several.Keys.Select(k => k.VirtualKey).ToArray());
+
+        StringAssert.Contains(SingleError(Minimal.Replace(one, "{ \"type\": \"sendKeys\" }")).Text, "keys");
+        StringAssert.Contains(SingleError(Minimal.Replace(one, "{ \"type\": \"sendKeys\", \"keys\": \"Ctrl+Nope\" }")).Text, "Nope");
+        StringAssert.Contains(SingleError(Minimal.Replace(one, "{ \"type\": \"sendKeys\", \"keys\": 5 }")).Text, "keys");
+    }
+
+    [TestMethod]
+    public void OnlyErrorsNotifyUnlessTheSettingsSayMore()
+    {
+        StatusNotify byDefault = Read(Minimal).Config!.Notify;
+        Assert.AreEqual(new StatusNotify(false, false, false, true), byDefault);
+        Assert.IsTrue(byDefault.Wants(Core.Status.AgentState.Error));
+        Assert.IsFalse(byDefault.Wants(Core.Status.AgentState.NeedsPermission));
+
+        string more = Minimal.Replace("\"version\": 1,", "\"version\": 1, \"status\": { \"notify\": { \"permission\": true, \"done\": true }, \"tray\": { \"enabled\": true } },");
+        Assert.AreNotEqual(Minimal, more);
+        Assert.AreEqual(new StatusNotify(true, false, true, true), Read(more).Config!.Notify);
+
+        StringAssert.Contains(SingleError(Minimal.Replace("\"version\": 1,", "\"version\": 1, \"status\": { \"notify\": { \"error\": \"yes\" } },")).Text, "true か false");
     }
 
     [TestMethod]

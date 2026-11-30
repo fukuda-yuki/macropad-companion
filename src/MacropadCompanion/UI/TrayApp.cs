@@ -32,11 +32,8 @@ internal sealed class TrayApp : ApplicationContext
             "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
         if (answer != DialogResult.Yes) return;
         string? kept = config.ResetToDefault(out string? error);
-        if (kept is null)
-            Balloon("macropad-companion", error!, ToolTipIcon.Warning);
-        else
-            Balloon("macropad-companion",
-                kept.Length > 0 ? $"設定ファイルを最初の形に戻しました。前のファイルは {kept} です。" : "設定ファイルを書き出しました。", ToolTipIcon.Info);
+        // Only a failure is shown (D-045). The question above already says where the old file is kept.
+        if (kept is null) Balloon("macropad-companion", error!, ToolTipIcon.Warning);
     }
 
     public TrayApp()
@@ -83,10 +80,10 @@ internal sealed class TrayApp : ApplicationContext
             else ShowDiagnostics();
         };
 
-        bool first = true;
-        config.Loaded += (result, _) => { Notify(result, first); first = false; };
+        config.Loaded += (result, _) => Notify(result);
         app.HotkeysChanged += NotifyHotkeys;
-        app.Notice += (text, failure) => Balloon(failure ? "うまくいきませんでした" : "macropad-companion", text, failure ? ToolTipIcon.Warning : ToolTipIcon.Info);
+        // The app shows a notice only when something went wrong (D-045).
+        app.Notice += (text, failure) => { if (failure) Balloon("うまくいきませんでした", text, ToolTipIcon.Warning); };
         app.StatusChanged += ShowStatus;
         app.StatusNoticed += notice =>
         {
@@ -102,7 +99,7 @@ internal sealed class TrayApp : ApplicationContext
         config.Start();
     }
 
-    void Notify(ConfigResult result, bool first)
+    void Notify(ConfigResult result)
     {
         if (!result.Ok)
         {
@@ -111,8 +108,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         else if (result.Warnings.Count > 0)
             Balloon("設定を読みました（注意があります）", Summary(result.Warnings), ToolTipIcon.Info);
-        else if (!first)
-            Balloon("設定を読み直しました", "保存した設定を使っています。", ToolTipIcon.Info);
+        // A reload without a problem shows nothing (D-045).
     }
 
     void NotifyHotkeys()
@@ -144,13 +140,13 @@ internal sealed class TrayApp : ApplicationContext
             ? $"Claude Code の設定（{path}）から、この常駐アプリの hooks を外します。ほかの hooks と設定はそのままです。外しますか。"
             : $"Claude Code の設定（{path}）に、この常駐アプリへ知らせを送る hooks を足します。" + Environment.NewLine +
               "ほかの hooks と設定はそのままです。変える前のファイルは settings.json.macropad-companion.bak に残します。" + Environment.NewLine +
-              "許可のカードは、画面でもパッド（F20 を 2 回）でも答えられます。パッドからは 1 回だけの許可しか返しません。足しますか。";
+              "許可のカードは、画面でもパッド（F20 を 2 回）でも答えられます。パッドからは、1 回だけの許可か、そのセッションの間だけの許可しか返しません。" + Environment.NewLine +
+              "これから始める Claude のセッションから知らせが届きます。届かないときは Claude を起動し直してください。足しますか。";
         if (MessageBox.Show(question, "macropad-companion", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         (int port, string token) = app.HookAddress;
         string? problem = installed ? Hooks.ClaudeHooksFile.Uninstall() : Hooks.ClaudeHooksFile.Install(port, token);
+        // Only a failure is shown (D-045). The menu item shows whether the hooks are in.
         if (problem is not null) Balloon("うまくいきませんでした", problem, ToolTipIcon.Warning);
-        else if (installed) Balloon("hooks を外しました", "Claude の知らせは届かなくなります。", ToolTipIcon.Info);
-        else Balloon("hooks を入れました", "これから始める Claude のセッションから知らせが届きます。届かないときは Claude を起動し直してください。", ToolTipIcon.Info);
     }
 
     /// <summary>The icon shows the most urgent state of all sessions (requirement 05, chapter 2.4).</summary>
