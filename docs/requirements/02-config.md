@@ -129,7 +129,6 @@
       "front.copilot": "F18",
       "front.browser": "F19",
       "approve": "F20",
-      "snippet3": "F21",
       "snippet2": "F22",
       "dictation": "F23",
       "snippet1": "F24"
@@ -152,8 +151,6 @@
       // 押すと入れて送り、長押しすると入れるだけ（D-040）
       { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": true } },
       { "input": "snippet1", "on": "hold", "action": { "type": "snippet", "name": "続けて", "enter": false } },
-      { "input": "snippet3", "action": { "type": "snippet", "name": "ほかの案も出して", "enter": true } },
-      { "input": "snippet3", "on": "hold", "action": { "type": "snippet", "name": "ほかの案も出して", "enter": false } },
       { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明", "enter": true } },
       { "input": "snippet2", "on": "hold", "action": { "type": "snippet", "name": "日本語で説明", "enter": false } }
     ]

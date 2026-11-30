@@ -25,7 +25,6 @@ public sealed record AppSettings(IReadOnlyList<Snippet> Snippets)
     [
         new Snippet("続けて", "続けて", Enter: true),
         new Snippet("日本語で説明", "日本語で説明して", Enter: true),
-        new Snippet("ほかの案も出して", "ほかの案も出して", Enter: true),
     ]);
 
     /// <summary>
