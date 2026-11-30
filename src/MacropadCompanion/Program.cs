@@ -6,6 +6,9 @@ namespace MacropadCompanion;
 
 internal static class Program
 {
+    /// <summary>True once the app has started to quit. An error after that is logged, but no dialog is shown.</summary>
+    internal static volatile bool Exiting;
+
     [STAThread]
     static int Main()
     {
@@ -56,7 +59,11 @@ internal static class Program
     static void Fail(Exception? e)
     {
         // The type and the place only. The message could hold text from other apps.
-        Log.Write("crash", ("type", e?.GetType().FullName), ("at", e?.TargetSite?.Name));
+        Log.Write("crash", ("type", e?.GetType().FullName), ("at", e?.TargetSite?.Name),
+            ("in", e?.TargetSite?.DeclaringType?.FullName), ("own", e is null ? null : Actions.ActionRunner.OwnFrame(e)),
+            ("exiting", Exiting));
+        // While quitting, the owner has already chosen to stop the app; a dialog would only alarm them.
+        if (Exiting) return;
         MessageBox.Show($"思わぬ誤りが起きました（{e?.GetType().Name}）。ログのフォルダに記録しました。",
             "macropad-companion", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }

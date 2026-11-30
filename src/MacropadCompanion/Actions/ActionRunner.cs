@@ -57,7 +57,7 @@ internal sealed class ActionRunner : IDisposable
     }
 
     /// <summary>The innermost method of this app in the stack of the error, such as "EffortDriver.Expand", or null.</summary>
-    static string? OwnFrame(Exception e)
+    internal static string? OwnFrame(Exception e)
     {
         foreach (StackFrame frame in new StackTrace(e, false).GetFrames())
         {

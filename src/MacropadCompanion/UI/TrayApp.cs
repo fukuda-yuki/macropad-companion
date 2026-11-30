@@ -47,7 +47,9 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("設定のフォルダを開く", null, (_, _) => Open(AppPaths.SettingsFolder));
         menu.Items.Add("ログのフォルダを開く", null, (_, _) => { Directory.CreateDirectory(AppPaths.LogFolder); Open(AppPaths.LogFolder); });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("終了", null, (_, _) => ExitThread());
+        // Quit after the menu has finished its own click work. Quitting inside the click disposed the menu
+        // while it was still closing, and .NET threw ObjectDisposedException (2026-11-30, v0.8.1).
+        menu.Items.Add("終了", null, (_, _) => invoker.BeginInvoke(ExitThread));
 
         tray = new NotifyIcon
         {
@@ -221,6 +223,7 @@ internal sealed class TrayApp : ApplicationContext
     protected override void ExitThreadCore()
     {
         Log.Write("exit");
+        Program.Exiting = true;
         tray.Visible = false;
         diagnostics?.Close();
         settings?.Close();
