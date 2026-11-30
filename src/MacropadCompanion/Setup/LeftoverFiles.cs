@@ -58,7 +58,8 @@ internal static class LeftoverFiles
 
     static bool TryDelete(string file)
     {
-        try { File.Delete(file); return true; }
+        // File.Delete throws when the folder is missing, and a missing file is already gone.
+        try { if (File.Exists(file)) File.Delete(file); return true; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
