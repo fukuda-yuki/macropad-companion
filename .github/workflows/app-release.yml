@@ -1,6 +1,7 @@
-# Build the app on a tag push and put the exe on GitHub Releases as a pre-release (requirement 07, chapters 1 and 2.3).
+# Build the app on a tag push and put the exe on GitHub Releases (requirement 07, chapters 1 and 2.3).
 #
 # Tag: v<version>, e.g. v0.1.0. The version goes into the exe.
+# A 0.x version is a pre-release (a trial). From 1.0.0 on, the release is a full one and becomes "Latest" (#90).
 name: app-release
 
 on:
@@ -27,6 +28,11 @@ jobs:
             exit 1
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if [[ "${version}" == 0.* ]]; then
+            echo "kind=prerelease" >> "$GITHUB_OUTPUT"
+          else
+            echo "kind=full" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -56,8 +62,13 @@ jobs:
         shell: bash
         run: |
           {
-            echo "macropad-companion の試しの版（プレリリース）です。"
+            if [[ "${{ steps.tag.outputs.kind }}" == "prerelease" ]]; then
+              echo "macropad-companion の試しの版（プレリリース）です。"
+            else
+              echo "macropad-companion ${GITHUB_REF_NAME} です。"
+            fi
             echo
+            echo "- 前の版から替えるとき: 「終了」でアプリを止め、exe を入れ替えて起動します。設定と hooks はそのまま使えます。初期設定が変わった版では、メニューの「設定ファイルを最初の形に戻す」で新しい割り当てが入ります（[入れ方の 8 章](https://github.com/fukuda-yuki/macropad-companion/blob/main/docs/install.md)）。"
             echo "- 入れ方: \`macropad-companion.exe\` を \`%LOCALAPPDATA%\\Programs\\macropad-companion\\\` に置いて、ダブルクリックします。"
             echo "- 署名はありません。「Windows によって PC が保護されました」が出たら、「詳細情報」を押してから「実行」を押します。"
             echo "- 動かすには、.NET 10 のデスクトップ用ランタイムが要ります。"
@@ -68,6 +79,8 @@ jobs:
             echo '```'
             cat out/SHA256SUMS.txt
             echo '```'
+            echo
+            echo "この下は、前の版からマージしたプルリクエストの一覧です（GitHub が自動で作ります）。"
           } > notes.md
 
       - name: Publish
@@ -79,5 +92,6 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "macropad-companion ${GITHUB_REF_NAME}" \
             --notes-file notes.md \
-            --prerelease \
+            --generate-notes \
+            $([[ "${{ steps.tag.outputs.kind }}" == "prerelease" ]] && echo --prerelease || echo --latest) \
             --verify-tag
