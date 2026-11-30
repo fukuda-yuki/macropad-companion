@@ -61,15 +61,15 @@ public sealed class SnippetTests
     public void TheDefaultConfigHasOneKeyPerSnippetAndSendButtons()
     {
         // The command row R3 (D-039, D-040, D-041): R3C2 (F24) 続けて, R3C3 (F22) 日本語で説明.
-        // A press puts the text in and sends it; a hold only puts it in.
+        // A press only puts the text in; a hold puts it in and sends it (D-042).
         ConfigResult r = ConfigReader.Read(DefaultConfig.Text);
         Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
         (string Input, string Key, string Name)[] row = [("snippet1", "F24", "続けて"), ("snippet2", "F22", "日本語で説明")];
         foreach ((string input, string key, string name) in row)
         {
             Assert.AreEqual(key, r.Config!.Pad.Inputs[input].Text);
-            Assert.AreEqual(new SnippetAction(name, Enter: true), r.Config.Global.Single(x => x.Input == input && x.On == PressKind.Press).Action!.Details);
-            Assert.AreEqual(new SnippetAction(name, Enter: false), r.Config.Global.Single(x => x.Input == input && x.On == PressKind.Hold).Action!.Details);
+            Assert.AreEqual(new SnippetAction(name, Enter: false), r.Config.Global.Single(x => x.Input == input && x.On == PressKind.Press).Action!.Details);
+            Assert.AreEqual(new SnippetAction(name, Enter: true), r.Config.Global.Single(x => x.Input == input && x.On == PressKind.Hold).Action!.Details);
         }
         // The names are those of the first snippets, so the keys work on the first start.
         foreach (Binding b in r.Config!.Global.Where(x => x.Action?.Details is SnippetAction))

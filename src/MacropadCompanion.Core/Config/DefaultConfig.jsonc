@@ -33,11 +33,11 @@
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
       { "input": "approve", "on": "hold", "action": { "type": "approve", "decision": "deny", "confirm": false } },
       // 1 つのキーで 1 つの決まり文句を入れる。名前は、タスクトレイの「設定（決まり文句）」の名前と同じにする
-      // 押すと入れて送る。長押しすると入れるだけで送らないので、言葉を足してから送れる
-      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": true } },
-      { "input": "snippet1", "on": "hold", "action": { "type": "snippet", "name": "続けて", "enter": false } },
-      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明", "enter": true } },
-      { "input": "snippet2", "on": "hold", "action": { "type": "snippet", "name": "日本語で説明", "enter": false } }
+      // 押すと入れるだけで送らないので、言葉を足してから送れる。長押しすると入れて送る（D-042）
+      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": false } },
+      { "input": "snippet1", "on": "hold", "action": { "type": "snippet", "name": "続けて", "enter": true } },
+      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明", "enter": false } },
+      { "input": "snippet2", "on": "hold", "action": { "type": "snippet", "name": "日本語で説明", "enter": true } }
     ]
   },
 
