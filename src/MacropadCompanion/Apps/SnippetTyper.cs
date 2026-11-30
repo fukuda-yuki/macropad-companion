@@ -48,19 +48,31 @@ internal static class SnippetTyper
         if (!typed) return ActionOutcome.Failed("Windows が文字の送信を止めました（管理者の権限で動くアプリには送れません）");
 
         string name = $"「{snippet.Name}」";
-        if (!snippet.Enter) return ActionOutcome.Done($"{name}を入れました");
+        if (!snippet.Enter) return Sent(before, "not-asked", ActionOutcome.Done($"{name}を入れました"));
         if (before != BoxState.Empty)
         {
-            return ActionOutcome.Done(before == BoxState.HasText
+            return Sent(before, before == BoxState.HasText ? "box-had-text" : "box-unknown", ActionOutcome.Done(before == BoxState.HasText
                 ? $"{name}を入れました。書きかけの文があったので、送信はしませんでした"
-                : $"{name}を入れました。入力欄が空だったかわからないので、送信はしませんでした");
+                : $"{name}を入れました。入力欄が空だったかわからないので、送信はしませんでした"));
         }
+        var wait = Stopwatch.StartNew();
         if (!WaitForText(window, profile!))
-            return ActionOutcome.Done($"{name}を入れましたが、入力欄に入ったことを確かめられないので、送信はしませんでした");
+            return Sent(before, "text-not-seen", ActionOutcome.Done($"{name}を入れましたが、入力欄に入ったことを確かめられないので、送信はしませんでした"), wait.ElapsedMilliseconds);
+        long seenMs = wait.ElapsedMilliseconds;
         if (WindowFinder.ForegroundRoot() != window)
-            return ActionOutcome.Done($"{name}を入れましたが、前面のアプリが変わったので、送信はしませんでした");
-        InputSender.Enter();
-        return ActionOutcome.Done($"{name}を入れて、送信しました");
+            return Sent(before, "front-changed", ActionOutcome.Done($"{name}を入れましたが、前面のアプリが変わったので、送信はしませんでした"), seenMs);
+        bool pressed = InputSender.Enter();
+        return Sent(before, pressed ? "enter-pressed" : "enter-blocked", ActionOutcome.Done($"{name}を入れて、送信しました"), seenMs);
+    }
+
+    /// <summary>
+    /// Log why Enter was or was not pressed, so a snippet that was not sent can be explained from the log alone.
+    /// The box state, the reason and the wait only: never the text (D-015).
+    /// </summary>
+    static ActionOutcome Sent(BoxState before, string send, ActionOutcome outcome, long? seenMs = null)
+    {
+        Logging.Log.Write("snippet", ("box", before), ("send", send), ("seenMs", seenMs));
+        return outcome;
     }
 
     /// <summary>The send button can be pressed only when the input box has text (D-021).</summary>
