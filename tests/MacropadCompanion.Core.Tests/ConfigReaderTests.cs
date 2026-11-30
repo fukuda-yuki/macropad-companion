@@ -39,7 +39,7 @@ public sealed class ConfigReaderTests
         ConfigResult r = Read(DefaultConfig.Text);
         Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
         Assert.IsEmpty(r.Warnings, string.Join("\n", r.Warnings));
-        Assert.HasCount(12, r.Config!.Pad.Inputs);
+        Assert.HasCount(11, r.Config!.Pad.Inputs); // F21 is free since D-041
         Assert.IsTrue(r.Config.Pad.Inputs.Values.All(k => k.IsRecommendedPadKey));
         Assert.AreEqual(new ConfigOptions(350, 600, 47613), r.Config.Options);
         Assert.AreEqual("claude", r.Config.Profiles[0].Id);

@@ -60,11 +60,11 @@ public sealed class SnippetTests
     [TestMethod]
     public void TheDefaultConfigHasOneKeyPerSnippetAndSendButtons()
     {
-        // The command row R3 (D-039, D-040): R3C2 (F24) 続けて, R3C3 (F21) ほかの案も出して, R3C4 (F22) 日本語で説明.
+        // The command row R3 (D-039, D-040, D-041): R3C2 (F24) 続けて, R3C3 (F22) 日本語で説明.
         // A press puts the text in and sends it; a hold only puts it in.
         ConfigResult r = ConfigReader.Read(DefaultConfig.Text);
         Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
-        (string Input, string Key, string Name)[] row = [("snippet1", "F24", "続けて"), ("snippet3", "F21", "ほかの案も出して"), ("snippet2", "F22", "日本語で説明")];
+        (string Input, string Key, string Name)[] row = [("snippet1", "F24", "続けて"), ("snippet2", "F22", "日本語で説明")];
         foreach ((string input, string key, string name) in row)
         {
             Assert.AreEqual(key, r.Config!.Pad.Inputs[input].Text);
@@ -87,7 +87,7 @@ public sealed class SnippetTests
         Assert.AreEqual(new Snippet("続けて", "どうぞ続けて", true), mine.Resolve(new SnippetAction("続けて", Enter: true)));
         Assert.AreEqual(new Snippet("続けて", "どうぞ続けて", false), mine.Resolve(new SnippetAction("続けて")));
         // A name the owner's file does not have yet comes from the first snippets (a key added in a newer version).
-        Assert.AreEqual(new Snippet("ほかの案も出して", "ほかの案も出して", false), mine.Resolve(new SnippetAction("ほかの案も出して", Enter: false)));
+        Assert.AreEqual(new Snippet("日本語で説明", "日本語で説明して", false), mine.Resolve(new SnippetAction("日本語で説明", Enter: false)));
         Assert.IsNull(mine.Resolve(new SnippetAction("ない名前")));
     }
 
