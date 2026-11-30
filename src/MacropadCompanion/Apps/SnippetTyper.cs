@@ -38,7 +38,9 @@ internal static class SnippetTyper
             if (!focus.Ok) return focus;
         }
 
-        BoxState before = ReadBox(window, profile);
+        // The first look after the app starts may not see the parts of Claude yet, so wait a little for the button
+        // (2026-11-30: the first press after a start did not send; the second one did).
+        BoxState before = ReadBox(window, profile, UiaDriver.WarmUpMs);
         if (!InputSender.WaitForModifiersReleased(1000))
             return ActionOutcome.Failed("Ctrl などのキーが押されたままなので、決まり文句を入れませんでした");
         if (WindowFinder.ForegroundRoot() != window)
@@ -84,12 +86,12 @@ internal static class SnippetTyper
     }
 
     /// <summary>The send button can be pressed only when the input box has text (D-021).</summary>
-    internal static BoxState ReadBox(IntPtr window, Profile? profile)
+    internal static BoxState ReadBox(IntPtr window, Profile? profile, int waitMs = 0)
     {
         if (profile?.SendButton is not { } query) return BoxState.Unknown;
         try
         {
-            AutomationElement? button = UiaDriver.Pick(UiaDriver.FindAll(window, query));
+            AutomationElement? button = UiaDriver.Pick(waitMs > 0 ? UiaDriver.FindAllWaiting(window, query, waitMs) : UiaDriver.FindAll(window, query));
             if (button is null) return BoxState.Unknown;
             return button.Current.IsEnabled ? BoxState.HasText : BoxState.Empty;
         }
