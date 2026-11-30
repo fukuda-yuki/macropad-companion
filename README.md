@@ -125,6 +125,10 @@ flowchart LR
 
 調査の結果は `docs/research/`、要件定義は `docs/requirements/`、決めたことは [docs/DECISIONS.md](docs/DECISIONS.md) に残します。書き方のルールは [docs/README.md](docs/README.md)、用語は [docs/GLOSSARY.md](docs/GLOSSARY.md) にあります。
 
+## ライセンス
+
+[MIT ライセンス](LICENSE)です。だれでも、使う、直す、配ることができます。条件は、著作権の表示とライセンスの文を残すことだけです。無保証です。
+
 ## 参考にしているもの
 
 - [Codex Micro（OpenAI と Work Louder のコントローラー）](https://learn.chatgpt.com/docs/features/codex-micro)
