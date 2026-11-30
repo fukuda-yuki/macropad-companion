@@ -10,6 +10,9 @@ namespace MacropadCompanion.Automation;
 /// </summary>
 internal static class UiaDriver
 {
+    /// <summary>How long to wait for a part when the app has only just started to show its parts.</summary>
+    public const int WarmUpMs = 1500;
+
     /// <summary>All parts under the window that meet the query.</summary>
     public static List<AutomationElement> FindAll(IntPtr window, UiaQuery query)
     {
@@ -18,10 +21,30 @@ internal static class UiaDriver
         var found = new List<AutomationElement>();
         foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, condition))
         {
+            // The class is checked here, not in the condition: it matches one word of the class (#69).
+            if (query.ClassName is not null && !query.ClassMatches(TryGet(() => e.Current.ClassName))) continue;
             string? name = TryGet(() => e.Current.Name);
             if (query.NameMatches(name)) found.Add(e);
         }
         return found;
+    }
+
+    /// <summary>
+    /// Like <see cref="FindAll"/>, but waits up to <paramref name="waitMs"/> while nothing is found.
+    /// A Chromium app such as Claude Desktop shows only a few parts to the first question after a while;
+    /// the rest appear a moment later (research 03, chapter 4.1; #69).
+    /// </summary>
+    public static List<AutomationElement> FindAllWaiting(IntPtr window, UiaQuery query, int waitMs = WarmUpMs)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            List<AutomationElement> found;
+            try { found = FindAll(window, query); }
+            catch (ElementNotAvailableException) { found = []; }
+            if (found.Count > 0 || sw.ElapsedMilliseconds >= waitMs) return found;
+            Thread.Sleep(100);
+        }
     }
 
     /// <summary>
@@ -46,7 +69,6 @@ internal static class UiaDriver
     {
         var parts = new List<Condition>();
         if (q.ControlType is not null) parts.Add(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlTypeOf(q.ControlType)));
-        if (q.ClassName is not null) parts.Add(new PropertyCondition(AutomationElement.ClassNameProperty, q.ClassName));
         if (q.Name.Count == 1) parts.Add(new PropertyCondition(AutomationElement.NameProperty, q.Name[0]));
         return parts.Count switch
         {

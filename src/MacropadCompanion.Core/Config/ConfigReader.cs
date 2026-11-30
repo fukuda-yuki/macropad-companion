@@ -18,7 +18,7 @@ public static class ConfigReader
     static readonly string[] ProfileSections = ["launch", "focusInput", "sendButton", "dictation", "effort"];
     static readonly string[] MatchKeys = ["process"];
     static readonly string[] BindingKeys = ["input", "on", "action"];
-    static readonly string[] OptionKeys = ["doublePressMs", "holdMs", "hooksPort"];
+    static readonly string[] OptionKeys = ["doublePressMs", "holdMs", "hooksPort", "knobPulsesPerClick"];
     static readonly string[] LaunchKeys = ["path", "appId", "args"];
     static readonly string[] FocusInputKeys = ["uia", "fallback"];
     static readonly string[] UiaKeys = ["controlType", "className", "name", "namePrefix", "nameContains"];
@@ -523,7 +523,8 @@ public static class ConfigReader
         return new ConfigOptions(
             ctx.IntInRange(o, "doublePressMs", 100, 2000, d.DoublePressMs),
             ctx.IntInRange(o, "holdMs", 200, 5000, d.HoldMs),
-            ctx.IntInRange(o, "hooksPort", 1025, 65535, d.HooksPort));
+            ctx.IntInRange(o, "hooksPort", 1025, 65535, d.HooksPort),
+            ctx.IntInRange(o, "knobPulsesPerClick", 1, 4, d.KnobPulsesPerClick));
     }
 
     sealed class Context

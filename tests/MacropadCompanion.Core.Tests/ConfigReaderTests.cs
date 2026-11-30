@@ -43,6 +43,8 @@ public sealed class ConfigReaderTests
         Assert.IsTrue(r.Config.Pad.Inputs.Values.All(k => k.IsRecommendedPadKey));
         Assert.AreEqual(new ConfigOptions(350, 600, 47613), r.Config.Options);
         Assert.AreEqual("claude", r.Config.Profiles[0].Id);
+        // Knob C turns the level in both AI profiles and moves in the snippet list (#69).
+        CollectionAssert.AreEquivalent(new[] { "knobC.left", "knobC.right" }, r.Config.KnobInputs().ToArray());
     }
 
     [TestMethod]
@@ -182,6 +184,15 @@ public sealed class ConfigReaderTests
     {
         string text = Minimal.Replace("\"version\": 1,", "\"version\": 1, \"options\": { \"doublePressMs\": 300, \"holdMs\": 800, \"hooksPort\": 50000 },");
         Assert.AreEqual(new ConfigOptions(300, 800, 50000), Read(text).Config!.Options);
+    }
+
+    [TestMethod]
+    public void KnobPulsesPerClickIsReadAndChecked()
+    {
+        string text = Minimal.Replace("\"version\": 1,", "\"version\": 1, \"options\": { \"knobPulsesPerClick\": 1 },");
+        Assert.AreEqual(1, Read(text).Config!.Options.KnobPulsesPerClick);
+        Assert.AreEqual(2, Read(Minimal).Config!.Options.KnobPulsesPerClick);
+        Assert.IsFalse(Read(text.Replace("\"knobPulsesPerClick\": 1", "\"knobPulsesPerClick\": 9")).Ok);
     }
 
     [TestMethod]

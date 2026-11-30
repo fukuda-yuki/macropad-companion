@@ -17,6 +17,24 @@ public sealed record AppConfig(
     public bool HasBinding(string input, PressKind on) =>
         Global.Any(b => b.Input == input && b.On == on) ||
         Profiles.Any(p => p.Bindings.Any(b => b.Input == input && b.On == on));
+
+    /// <summary>
+    /// The inputs that are knob turns: those bound to an effort step, and those that move in the snippet list.
+    /// Their keys can arrive more than once per click (options.knobPulsesPerClick, #69).
+    /// </summary>
+    public IReadOnlySet<string> KnobInputs()
+    {
+        var set = new HashSet<string>();
+        foreach (Binding b in Global.Concat(Profiles.SelectMany(p => p.Bindings)))
+        {
+            switch (b.Action?.Details)
+            {
+                case EffortAction { Set: null } e when e.Step != 0: set.Add(b.Input); break;
+                case SnippetsAction s: set.Add(s.Prev); set.Add(s.Next); break;
+            }
+        }
+        return set;
+    }
 }
 
 /// <summary>Names for the keys the pad sends, and the pad's lighting (opaque for now).</summary>
@@ -95,9 +113,10 @@ public sealed record ActionSpec(string Type, JNode Node)
 }
 
 /// <summary>Timing and port options (requirement 02, chapters 4 and 5; design 01, chapter 6).</summary>
-public sealed record ConfigOptions(int DoublePressMs, int HoldMs, int HooksPort)
+/// <param name="KnobPulsesPerClick">How many keys the pad sends for one click of a knob. The DOIO KB16-01 sends 2 (#69).</param>
+public sealed record ConfigOptions(int DoublePressMs, int HoldMs, int HooksPort, int KnobPulsesPerClick = 2)
 {
-    public static readonly ConfigOptions Default = new(350, 600, 47613);
+    public static readonly ConfigOptions Default = new(350, 600, 47613, 2);
 }
 
 /// <summary>A message about the settings, with the line it refers to (0 when it has no line).</summary>

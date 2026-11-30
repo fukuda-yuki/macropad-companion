@@ -85,6 +85,29 @@ public sealed class EffortDriverTests
     }
 
     [TestMethod]
+    public void DoesNotOpenTheMenuWhenTheButtonShowsTheTargetLevel()
+    {
+        // At max, a turn to the right changes nothing: the menu must not open (#69).
+        using var target = new Target(form =>
+        {
+            var button = new Button { Left = 10, Top = 10, Width = 200, Text = "model", AccessibleName = "モデル：Test 最大" };
+            var panel = new Panel { Left = 10, Top = 40, Width = 460, Height = 120, Visible = false };
+            panel.Controls.Add(new RadioButton { Text = "最大", AccessibleName = "最大", Checked = true });
+            button.Click += (_, _) => panel.Visible = true;
+            form.Controls.Add(button);
+            form.Controls.Add(panel);
+        });
+        var model = new UiaQuery("Button", null, [], ["モデル："], []);
+        var config = new EffortConfig(Levels, Names, EffortEnds.Stop, 300, new EffortMenuApply(model, null, "RadioButton"), model);
+
+        EffortOutcome o = EffortDriver.Apply(target.Handle, Profile(config), config, new EffortRequest("test", "high", 1, null));
+        Assert.AreEqual("max", o.Level, o.Problem);
+        Assert.IsTrue(o.Confirmed);
+        Assert.IsFalse(target.Get(f => f.Controls[1].Visible));
+        StringAssert.Contains(o.Steps, "same");
+    }
+
+    [TestMethod]
     public void SendsStepKeysAndWaitsForTheShownLevel()
     {
         string[] copilotLevels = ["high", "xhigh", "max"];

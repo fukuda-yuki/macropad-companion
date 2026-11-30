@@ -31,6 +31,18 @@ public sealed record UiaQuery(
         return true;
     }
 
+    /// <summary>
+    /// True when the class meets the "className" condition: the same text, or one of its words.
+    /// A web app gives a part all its HTML classes, such as "tiptap ProseMirror" (#69).
+    /// </summary>
+    public bool ClassMatches(string? className)
+    {
+        if (ClassName is null) return true;
+        if (string.IsNullOrEmpty(className)) return false;
+        if (className.Equals(ClassName, StringComparison.Ordinal)) return true;
+        return className.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains(ClassName, StringComparer.Ordinal);
+    }
+
     /// <summary>A short text for messages, such as "Edit、クラス ProseMirror".</summary>
     public string Describe()
     {
