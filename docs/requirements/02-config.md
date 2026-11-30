@@ -98,7 +98,7 @@
 | `sequence` | アクションを順に行う | `steps`（アクションの並び）。`{ "type": "wait", "ms": 100 }` で待つ | 入れる |
 | `approve` | 許可待ちに返事をする（[#5 の調査の 1.5](../research/05-agent-status.md#15-承認を返すpermissionrequest)） | `decision`（`allowOnce` か `deny`）、`confirm`（1 回目は中身を見せ、2 回目で答える。既定は `true`。[要件 05 の 4.3](05-status-and-approval.md#43-押したときの流れclaude)） | 入れる（U5） |
 | `goToWaiting` | 待っているセッション（許可待ち、入力待ち、完了の順）のアプリを前に出す。Copilot では、できればそのセッションを開く | なし | 入れる（U9） |
-| `snippet` | 決まり文句を 1 つ入れる。1 つのキーで 1 つの決まり文句（D-039） | `name`（設定画面の決まり文句の名前）。文面と Enter を押すかは `app-settings.json` | 入れる（U12） |
+| `snippet` | 決まり文句を 1 つ入れる。1 つのキーで 1 つの決まり文句（D-039） | `name`（設定画面の決まり文句の名前）、`enter`（入れたあと送るか。書けば設定画面の「Enter を押す」より優先する。D-040）。文面は `app-settings.json`。名前が `app-settings.json` になければ、最初の決まり文句から探す | 入れる（U12） |
 | `snippets` | 決まり文句の一覧を出す。ノブ C で選び、押すと入る（[要件 01 の 4 章](01-use-cases.md#4-決まり文句と常駐アプリの設定画面)）。v0.8.2 から既定の割り当てでは使わない | `prev`、`next`、`choose`（一覧で動かす、選ぶ入力）。文面は `app-settings.json` | 入れる（U12） |
 | `dictation` | 音声入力を始める、止める。やり方は、そのプロファイルの `dictation` で決める | なし | Should（U6） |
 | `profile` | プロファイルを固定する、固定をやめる | `mode`（`lock` か `unlock`） | 後回し |
@@ -129,7 +129,7 @@
       "front.copilot": "F18",
       "front.browser": "F19",
       "approve": "F20",
-      "deny": "F21",
+      "snippet3": "F21",
       "snippet2": "F22",
       "dictation": "F23",
       "snippet1": "F24"
@@ -146,10 +146,16 @@
       { "input": "front.browser", "action": { "type": "bringToFront", "profile": "browser" } },
       // 承認は、どのアプリが前にあっても効くように共通に置く（要件 05 の 4.2）
       { "input": "approve", "action": { "type": "approve", "decision": "allowOnce", "confirm": true } },
-      { "input": "deny", "action": { "type": "approve", "decision": "deny", "confirm": true } },
+      // 長押しで拒否。拒否は取り返しがつくので、2 回目を待たない（D-040）
+      { "input": "approve", "on": "hold", "action": { "type": "approve", "decision": "deny", "confirm": false } },
       // 1 つのキーで 1 つの決まり文句（D-039）。名前は設定画面の決まり文句の名前
-      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて" } },
-      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明" } }
+      // 押すと入れて送り、長押しすると入れるだけ（D-040）
+      { "input": "snippet1", "action": { "type": "snippet", "name": "続けて", "enter": true } },
+      { "input": "snippet1", "on": "hold", "action": { "type": "snippet", "name": "続けて", "enter": false } },
+      { "input": "snippet3", "action": { "type": "snippet", "name": "ほかの案も出して", "enter": true } },
+      { "input": "snippet3", "on": "hold", "action": { "type": "snippet", "name": "ほかの案も出して", "enter": false } },
+      { "input": "snippet2", "action": { "type": "snippet", "name": "日本語で説明", "enter": true } },
+      { "input": "snippet2", "on": "hold", "action": { "type": "snippet", "name": "日本語で説明", "enter": false } }
     ]
   },
 

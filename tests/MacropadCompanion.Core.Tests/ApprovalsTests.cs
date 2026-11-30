@@ -1,3 +1,4 @@
+using MacropadCompanion.Core.Input;
 using MacropadCompanion.Core.Config;
 using MacropadCompanion.Core.Status;
 
@@ -124,8 +125,11 @@ public sealed class ApprovalsTests
     {
         ConfigResult r = ConfigReader.Read(DefaultConfig.Text);
         Assert.IsTrue(r.Ok, string.Join("\n", r.Errors));
-        Assert.AreEqual(Allow, r.Config!.Global.Single(b => b.Input == "approve").Action!.Details);
-        Assert.AreEqual(Deny, r.Config.Global.Single(b => b.Input == "deny").Action!.Details);
+        // One key: a press allows once, a hold denies without the second press (D-040).
+        Assert.AreEqual(Allow, r.Config!.Global.Single(b => b.Input == "approve" && b.On == PressKind.Press).Action!.Details);
+        Assert.AreEqual(new ApproveAction(ApproveDecision.Deny, Confirm: false),
+            r.Config.Global.Single(b => b.Input == "approve" && b.On == PressKind.Hold).Action!.Details);
+        Assert.AreEqual("F20", r.Config.Pad.Inputs["approve"].Text);
 
         ConfigResult bad = ConfigReader.Read(DefaultConfig.Text.Replace("\"decision\": \"deny\"", "\"decision\": \"allowAlways\""));
         Assert.HasCount(1, bad.Errors, string.Join("\n", bad.Errors));

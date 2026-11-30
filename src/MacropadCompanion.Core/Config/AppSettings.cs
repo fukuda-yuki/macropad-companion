@@ -24,8 +24,21 @@ public sealed record AppSettings(IReadOnlyList<Snippet> Snippets)
     public static readonly AppSettings Sample = new(
     [
         new Snippet("続けて", "続けて", Enter: true),
-        new Snippet("日本語で説明", "日本語で説明して", Enter: false),
+        new Snippet("日本語で説明", "日本語で説明して", Enter: true),
+        new Snippet("ほかの案も出して", "ほかの案も出して", Enter: true),
     ]);
+
+    /// <summary>
+    /// The snippet that a key puts in (D-039, D-040): found by its name in these snippets, else in the first ones,
+    /// so that a key added in a newer version works before the owner adds its snippet. The key's "enter" wins
+    /// over the snippet's own: the default config sends on a press and only puts the text in on a hold.
+    /// </summary>
+    public Snippet? Resolve(SnippetAction action)
+    {
+        Snippet? found = Snippets.FirstOrDefault(s => s.Name == action.Name)
+            ?? Sample.Snippets.FirstOrDefault(s => s.Name == action.Name);
+        return found is null || action.Enter is not bool enter ? found : found with { Enter = enter };
+    }
 
     /// <summary>Read and check the file. Problems get line numbers, like config.jsonc.</summary>
     public static (AppSettings? Settings, IReadOnlyList<ConfigMessage> Errors) Read(string text)
@@ -88,5 +101,6 @@ public sealed record SnippetsAction(string Prev, string Next, string Choose);
 /// <summary>
 /// The snippet action: one key puts one snippet in, named as in app-settings.json (D-039).
 /// The text stays editable in the settings window; the key finds it by its name.
+/// <paramref name="Enter"/>: whether to press Enter after it; null keeps the snippet's own setting (D-040).
 /// </summary>
-public sealed record SnippetAction(string Name);
+public sealed record SnippetAction(string Name, bool? Enter = null);
