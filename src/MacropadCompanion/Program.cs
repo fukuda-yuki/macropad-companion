@@ -9,9 +9,14 @@ internal static class Program
     /// <summary>True once the app has started to quit. An error after that is logged, but no dialog is shown.</summary>
     internal static volatile bool Exiting;
 
+    /// <summary>Set by "macropad-companion.exe --quit"; the running app waits on it and quits like the tray item 「終了」.</summary>
+    internal const string QuitEventName = @"Local\macropad-companion-quit";
+
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
+        if (args.Any(a => a.Equals("--quit", StringComparison.OrdinalIgnoreCase))) return AskToQuit();
+
         // One app per signed-in user.
         using var mutex = new Mutex(initiallyOwned: true, @"Local\macropad-companion", out bool first);
         ApplicationConfiguration.Initialize();
@@ -54,6 +59,23 @@ internal static class Program
         if (NativeMethods.GetCurrentPackageFullName(ref length, IntPtr.Zero) != NativeMethods.APPMODEL_ERROR_NO_PACKAGE) return true;
         try { return Apps.LaunchContext.PackagedHost() is not null; }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or EntryPointNotFoundException) { return false; }
+    }
+
+    /// <summary>
+    /// "--quit": ask the running app to quit the normal way, and wait up to 10 seconds (D-053). For replacing the exe
+    /// without the tray menu, such as an update done for the owner. Exit code 0 = it stopped or was not running.
+    /// </summary>
+    static int AskToQuit()
+    {
+        if (!EventWaitHandle.TryOpenExisting(QuitEventName, out EventWaitHandle? quit)) return 0; // not running
+        using (quit) quit.Set();
+        for (int i = 0; i < 100; i++)
+        {
+            if (!Mutex.TryOpenExisting(@"Local\macropad-companion", out Mutex? running)) return 0;
+            running.Dispose();
+            Thread.Sleep(100);
+        }
+        return 3;
     }
 
     static void Fail(Exception? e)
